@@ -34,7 +34,7 @@
 
     <main>
       <section id="home">
-        <div class="gap-18 md:pt-45 lg:gap-35 lg:pt-47.5 flex h-full flex-col justify-between bg-[url('../../img/free-layer-blur.png')] bg-cover bg-center bg-no-repeat py-8 pt-40 sm:py-16 md:gap-24 lg:py-24">
+        <div class="gap-18 md:pt-45 lg:gap-35 lg:pt-47.5 flex h-full flex-col justify-between py-8 pt-40 sm:py-16 md:gap-24 lg:py-24">
           <div class="mx-auto flex max-w-[1280px] flex-col items-center gap-6 justify-self-center px-4 text-center sm:px-6 lg:px-8">
             <div class="bg-base-200 border-base-content/20 w-fit rounded-full border px-3 py-1">
               <span> Membantu Siswa Berprestasi Sejak 2025 </span>
@@ -61,7 +61,7 @@
               <span class="icon-[tabler--arrow-right] size-5 rtl:rotate-180"></span>
             </button>
           </div>
-          <img src="../assets/img/hero.png" alt="Hero Illustration" class="min-h-67 w-full object-cover" />
+          <img src="../assets/hero.webp" alt="Hero Illustration" class="min-h-67 w-full object-cover" />
         </div>
       </section>
 
@@ -78,7 +78,7 @@
                 </button>
               </div>
               <div class="lg:h-161 relative mb-8 h-full w-full rounded-xl max-lg:space-y-6 sm:mb-16 lg:mb-24">
-                <img src="../assets/img/about-us.png" alt="about-us" class="h-full w-full rounded-xl object-cover" />
+                <img src="../assets/img/about-us.webp" alt="about-us" class="h-full w-full rounded-xl object-cover" />
                 <div class="bg-base-100 border-base-content/20 rounded-box lg:-bottom-25 intersect:motion-preset-fade intersect:motion-opacity-0 intersect:motion-duration-800 grid gap-10 border px-10 py-8 sm:max-lg:grid-cols-2 lg:absolute lg:left-1/2 lg:w-3/4 lg:-translate-x-1/2 lg:grid-cols-4 xl:w-max">
                   <div class="flex flex-col items-center justify-center gap-6">
                     <svg xmlns="http://www.w3.org/2000/svg" width="43" height="42" viewBox="0 0 43 42" fill="none" class="text-primary">
@@ -140,7 +140,7 @@
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               <div class="card card-border shadow-none">
                 <figure>
-                  <img src="../assets/img/blog-1.png" alt="Bimbingan SD" />
+                  <img src="../assets/img/blog-1.webp" alt="Bimbingan SD" />
                 </figure>
                 <div class="card-body gap-3">
                   <h5 class="card-title text-xl">Bimbingan SD</h5>
@@ -155,7 +155,7 @@
               </div>
               <div class="card card-border shadow-none">
                 <figure>
-                  <img src="../assets/img/blog-2.png" alt="Bimbingan SMP" />
+                  <img src="../assets/img/blog-2.webp" alt="Bimbingan SMP" />
                 </figure>
                 <div class="card-body gap-3">
                   <h5 class="card-title text-xl">Bimbingan SMP</h5>
@@ -170,7 +170,7 @@
               </div>
               <div class="card card-border shadow-none">
                 <figure>
-                  <img src="../assets/img/blog-3.png" alt="Bimbingan SMA & UTBK" />
+                  <img src="../assets/img/blog-3.webp" alt="Bimbingan SMA & UTBK" />
                 </figure>
                 <div class="card-body gap-3">
                   <h5 class="card-title text-xl">Bimbingan SMA & UTBK</h5>
@@ -265,7 +265,7 @@
                       <span class="icon-[tabler--arrow-right]"></span>
                     </button>
                   </div>
-                  <img src="../assets/img/pizza.png" alt="Decoration" class="rtl:rotate-y-180 absolute end-0 top-0 h-full max-w-md rounded-br-3xl max-md:hidden" />
+                  <img src="../assets/img/pizza.webp" alt="Decoration" class="rtl:rotate-y-180 absolute end-0 top-0 h-full max-w-md rounded-br-3xl max-md:hidden" />
                 </div>
               </div>
             </div>
@@ -283,7 +283,7 @@
               <p class="text-base-content/80 text-xl">Belajar langsung dari pakarnya. Tutor bersertifikasi yang siap membimbingmu setiap saat.</p>
             </div>
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-              <div v-for="(tutor, index) in topTutors.slice(0, 4)" :key="tutor.id" class="card card-border hover:border-primary h-max shadow-none">
+              <div v-for="tutor in topTutors.slice(0, 4)" :key="tutor.id" class="card card-border hover:border-primary h-max shadow-none">
                 <figure class="bg-base-200 pt-10.5">
                   <img :src="tutor.image" :alt="tutor.name" class="h-60 w-auto rounded-t-xl object-cover" />
                 </figure>
@@ -361,7 +361,7 @@
                 </button>
                 <div class="carousel rounded-box">
                   <div class="carousel-body h-full gap-12 opacity-0">
-                    <div v-for="(faq, index) in faqData" :key="index" class="carousel-slide m-2">
+                    <div v-for="faq in faqData" :key="faq.question" class="carousel-slide m-2">
                       <div class="rounded-box hover:bg-base-100 hover:ring-primary p-4 text-center hover:ring h-full">
                         <h5 class="text-base-content mb-2 text-xl font-semibold">{{ faq.question }}</h5>
                         <p class="text-base-content/80">{{ faq.answer }}</p>
@@ -417,7 +417,6 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
 import { useRouter } from "vue-router";
 // Import file logo
 import logo from "@/assets/logo.svg";
