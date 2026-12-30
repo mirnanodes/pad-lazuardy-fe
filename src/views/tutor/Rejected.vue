@@ -30,24 +30,17 @@
         Maaf, pendaftaran Anda sebagai tutor telah ditolak oleh admin. Silakan
         cek email atau hubungi admin untuk informasi lebih lanjut atau coba daftar kembali.
       </p>
-
-      <!-- Rejection Reason (if any) -->
-      <div
-        v-if="rejectionReason"
-        class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 text-left"
-      >
-        <p class="text-sm font-semibold text-red-800 mb-2">Alasan Penolakan:</p>
-        <p class="text-sm text-red-700">{{ rejectionReason }}</p>
-      </div>
-
       <!-- Actions -->
       <div class="space-y-3">
-        <button
-          @click="contactSupport"
-          class="w-full bg-[#41a6c2] hover:bg-[#358a9f] text-white px-6 py-3 rounded-lg font-medium transition-colors"
+        <a
+          v-if="adminUrl"
+          :href="adminUrl"
+          target="_blank"
+          rel="noopener"
+          class="block w-full bg-[#41a6c2] hover:bg-[#358a9f] text-white px-6 py-3 rounded-lg font-medium transition-colors"
         >
           Hubungi Admin
-        </button>
+        </a>
 
         <button
           @click="goToRegister"
@@ -68,44 +61,20 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { logout } from "@/services/authService";
+import { whatsappUrl } from "@/utils/format";
 
 const router = useRouter();
-const rejectionReason = ref("");
+const adminUrl = whatsappUrl(
+  import.meta.env.VITE_ADMIN_WHATSAPP,
+  "Halo, saya ingin bertanya tentang penolakan pendaftaran tutor saya"
+);
 
-onMounted(() => {
-  // Ambil data user dari localStorage untuk cek alasan reject
-  const userStr = localStorage.getItem("auth_user");
-  if (userStr) {
-    try {
-      const user = JSON.parse(userStr);
-      rejectionReason.value = user.rejection_reason || user.reject_reason || "";
-    } catch (e) {
-      console.error("Failed to parse user data:", e);
-    }
-  }
-});
-
-function contactSupport() {
-  // Redirect ke WhatsApp atau email admin
-  window.open(
-    "https://wa.me/6281234567890?text=Halo, saya ingin bertanya tentang penolakan pendaftaran tutor saya",
-    "_blank"
-  );
+async function leaveTo(path) {
+  await logout();
+  router.push(path);
 }
-
-function goToRegister() {
-  // Clear localStorage dan arahkan ke register tutor
-  localStorage.removeItem("auth_token");
-  localStorage.removeItem("auth_user");
-  router.push("/tutor/register");
-}
-
-function goToHome() {
-  // Clear localStorage dan arahkan ke home
-  localStorage.removeItem("auth_token");
-  localStorage.removeItem("auth_user");
-  router.push("/");
-}
+const goToRegister = () => leaveTo("/tutor/register");
+const goToHome = () => leaveTo("/");
 </script>

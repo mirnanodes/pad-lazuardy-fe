@@ -41,72 +41,49 @@
           </div>
 
           <div v-else
-               v-for="payment in paymentHistory" :key="payment.id"
+               v-for="payment in paymentHistory" :key="payment.payment_id"
                class="hifi-card overflow-hidden">
                
             <div class="pay-card-header">
               <div>
                 <div class="text-xl font-black text-[#1a2332] font-heading">{{ payment.package_name }}</div>
                 <div class="text-sm font-medium text-[#5a6370] mt-1.5 flex items-center gap-2">
-                  {{ formatDate(payment.created_at) }} 
-                  <span class="text-black/20">•</span> 
-                  <span>Order ID: <span class="font-bold text-[#1a2332]">{{ payment.order_id }}</span></span>
+                  {{ formatDate(payment.date_created) }} 
+                  <span class="text-black/20">•</span>
+                  <span>ID Pembayaran: <span class="font-bold text-[#1a2332]">{{ payment.payment_id }}</span></span>
                 </div>
               </div>
-              <span class="badge-hifi" :class="getStatusBadgeClass(payment.status)">
-                {{ getStatusText(payment.status) }}
+              <span class="badge-hifi" :class="statusOf(payment).badge">
+                {{ statusOf(payment).text }}
               </span>
             </div>
 
             <div class="pay-card-body">
               
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-                
-                <div class="field-box" v-if="payment.subject_name">
-                  <div class="field-label">Mata Pelajaran</div>
-                  <div class="field-val">{{ payment.subject_name }}</div>
-                </div>
-                
-                <div class="field-box" v-if="payment.tutor_name">
-                  <div class="field-label">Tutor</div>
-                  <div class="field-val">{{ payment.tutor_name }}</div>
-                </div>
-
-                <div class="field-box" v-if="payment.package_session">
-                  <div class="field-label">Sesi Tersedia</div>
-                  <div class="field-val">{{ payment.remaining_session }} <span class="text-[#9ba3ab] font-medium">/ {{ payment.package_session }}</span></div>
-                </div>
 
                 <div class="field-box">
                   <div class="field-label">Metode Bayar</div>
                   <div class="field-val flex justify-between items-center gap-2">
-                    <span class="truncate">{{ payment.payment_method || "Transfer Bank" }}</span>
-                    <a v-if="payment.payment_proof" :href="getProofUrl(payment.payment_proof)" target="_blank" class="text-xs font-bold text-[#0C447C] hover:text-[#185FA5] hover:underline flex items-center gap-1 shrink-0">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                      Bukti
-                    </a>
+                    <span class="truncate">{{ payment.payment_method || "-" }}</span>
                   </div>
                 </div>
                 
               </div>
 
-              <div class="pay-status-box" :class="getPackageStatusBoxClass(payment.package_status)">
+              <div class="pay-status-box" :class="statusOf(payment).box">
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-                  <div class="flex items-center gap-2 text-sm font-bold" :class="getPackageStatusTextClass(payment.package_status)">
-                    <svg v-if="payment.package_status === 'approved'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <svg v-else-if="payment.package_status === 'pending'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><polyline points="12 6 12 12 16 14" stroke-width="2"/></svg>
+                  <div class="flex items-center gap-2 text-sm font-bold" :class="statusOf(payment).color">
+                    <svg v-if="payment.payment_status === 'validated'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <svg v-else-if="payment.payment_status !== 'rejected'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><polyline points="12 6 12 12 16 14" stroke-width="2"/></svg>
                     <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke-width="2" stroke-linecap="round"/></svg>
-                    Status: {{ getPackageStatusText(payment.package_status) }}
+                    Status: {{ statusOf(payment).text }}
                   </div>
-                  
-                  <span v-if="payment.package_status === 'approved' && payment.expired_at" class="text-xs font-bold text-[#1D9E75]/80 hidden sm:inline-block">
-                    • Berlaku s/d {{ formatDate(payment.expired_at) }}
-                  </span>
                 </div>
                 
                 <div class="mt-4 sm:mt-0 text-left sm:text-right">
                   <div class="text-xs font-bold uppercase tracking-wider text-[#5a6370] mb-1">Total Pembayaran</div>
-                  <span class="text-2xl font-black font-heading" :class="getPackageStatusTextClass(payment.package_status)">
+                  <span class="text-2xl font-black font-heading" :class="statusOf(payment).color">
                     {{ formatPrice(payment.amount) }}
                   </span>
                 </div>
@@ -122,214 +99,63 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Navbar from "@/components/layout/navbar.vue";
-import { getStudentDashboard } from "@/services/studentDashboardService";
 import { getPaymentHistory } from "@/services/paymentService";
+import { notify } from "@/utils/dialog";
+import { formatDate, formatRupiah as formatPrice } from "@/utils/format";
 
 const router = useRouter();
 const isLoading = ref(true);
 const paymentHistory = ref([]);
 
-const formatPrice = (price) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price || 0);
+const STATUS = {
+  pending: {
+    text: "Menunggu Pembayaran",
+    badge: "badge-warning",
+    box: "bg-[#FAEEDA]",
+    color: "text-[#EF9F27]",
+  },
+  uploaded: {
+    text: "Menunggu Verifikasi",
+    badge: "badge-warning",
+    box: "bg-[#FAEEDA]",
+    color: "text-[#EF9F27]",
+  },
+  validated: {
+    text: "Berhasil",
+    badge: "badge-success",
+    box: "bg-[#EAF3DE]",
+    color: "text-[#3B6D11]",
+  },
+  rejected: {
+    text: "Ditolak",
+    badge: "badge-error",
+    box: "bg-[#fee2e2]",
+    color: "text-[#dc2626]",
+  },
 };
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return "-";
-  const date = new Date(dateStr);
-  return date.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-};
-
-/* BADGES UNTUK STATUS TRANSAKSI (ATAS) */
-const getStatusBadgeClass = (status) => {
-  const statusMap = {
-    validated: "badge-success",
-    pending: "badge-warning",
-    rejected: "badge-error",
+const statusOf = (payment) =>
+  STATUS[payment.payment_status] || {
+    text: payment.payment_status,
+    badge: "bg-[#EEF2F7] text-[#5a6370]",
+    box: "bg-[#EEF2F7]",
+    color: "text-[#5a6370]",
   };
-  return statusMap[status] || "bg-[#EEF2F7] text-[#5a6370]";
-};
 
-const getStatusText = (status) => {
-  const statusMap = {
-    validated: "Berhasil",
-    pending: "Menunggu",
-    rejected: "Ditolak",
-  };
-  return statusMap[status] || status;
-};
-
-/* CLASS UNTUK STATUS PAKET BOX (BAWAH) */
-const getPackageStatusBoxClass = (status) => {
-  const map = {
-    approved: "bg-[#EAF3DE]",
-    pending: "bg-[#FAEEDA]",
-    rejected: "bg-[#fee2e2]",
-    expired: "bg-[#EEF2F7]",
-  };
-  return map[status] || "bg-[#EEF2F7]";
-};
-
-const getPackageStatusTextClass = (status) => {
-  const map = {
-    approved: "text-[#3B6D11]",
-    pending: "text-[#EF9F27]",
-    rejected: "text-[#dc2626]",
-    expired: "text-[#5a6370]",
-  };
-  return map[status] || "text-[#5a6370]";
-};
-
-const getPackageStatusText = (status) => {
-  const statusMap = {
-    approved: "Disetujui & Aktif",
-    pending: "Menunggu Admin",
-    rejected: "Paket Ditolak",
-    expired: "Kadaluarsa",
-  };
-  return statusMap[status] || status;
-};
-
-const getProofUrl = (proofPath) => {
-  if (!proofPath) return "";
-  return `http://localhost:8000/storage/${proofPath}`;
-};
-
-const loadPaymentHistory = async () => {
+onMounted(async () => {
   try {
-    isLoading.value = true;
-
-    // Ambil data packages dari dashboard (lengkap dengan subject, tutor, etc)
-    const dashRes = await getStudentDashboard();
-    const dashData = dashRes.data || dashRes;
-    const packages = dashData.packages || [];
-
-    // Ambil data payment untuk mendapatkan amount yang akurat
-    let paymentsData = [];
-    try {
-      const paymentRes = await getPaymentHistory();
-      paymentsData = paymentRes.data || [];
-    } catch (err) {
-      console.warn("Payment history endpoint not available, using estimation", err);
-    }
-
-    // Buat map payment berdasarkan package_id untuk lookup cepat
-    const paymentMap = new Map();
-    paymentsData.forEach(payment => {
-      if (payment.package_id) {
-        paymentMap.set(payment.package_id, payment);
-      }
-    });
-
-    paymentHistory.value = packages.map((pkg) => {
-      let amount = 0;
-      let paymentMethod = "Transfer Bank";
-      let paymentProof = null;
-      let paymentStatus = "validated";
-      let createdAt = pkg.start_date || pkg.created_at;
-
-      // Cari payment data yang sesuai
-      const payment = paymentMap.get(pkg.id);
-      if (payment) {
-        amount = payment.amount || 0;
-        paymentMethod = payment.payment_method || "Transfer Bank";
-        paymentStatus = payment.payment_status || "validated";
-        createdAt = payment.date_created || createdAt;
-      }
-
-      // Fallback: estimasi berdasarkan nama package jika amount masih 0
-      if (amount === 0) {
-        const packageName = (pkg.package_name || "").toLowerCase();
-        if (packageName.includes("bronze")) amount = 350000;
-        else if (packageName.includes("silver")) amount = 500000;
-        else if (packageName.includes("gold")) amount = 750000;
-        else if (packageName.includes("platinum")) amount = 1000000;
-        else if (packageName.includes("6 bulan") || packageName.includes("6bulan")) amount = 325000;
-        else if (packageName.includes("1 tahun") || packageName.includes("12 bulan")) amount = 504000;
-        else amount = 400000; // Default fallback
-      }
-
-      return {
-        id: pkg.id || Math.random(),
-        package_name: pkg.package_name || "Paket Belajar",
-        created_at: createdAt || new Date().toISOString(),
-        status: paymentStatus,
-        package_status: pkg.status || "approved",
-        order_id: `PKG-${pkg.id || "XXXX"}`,
-        payment_method: paymentMethod,
-        payment_proof: paymentProof,
-        amount: amount,
-        start_date: pkg.start_date,
-        expired_at: pkg.end_date,
-        package_session: pkg.package_session,
-        remaining_session: pkg.remaining_session,
-        subject_name: pkg.subject_name,
-        tutor_name: pkg.tutor_name,
-      };
-    });
+    paymentHistory.value = await getPaymentHistory();
   } catch (error) {
-    console.error("Error loading payment history:", error);
-    paymentHistory.value = [];
+    notify(error.message, "error");
   } finally {
     isLoading.value = false;
   }
-};
-
-onMounted(() => {
-  loadPaymentHistory();
 });
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;600;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-/* ANIMASI SHIFT WRAPPER */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px; 
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-/* COMPONENT: CARD */
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
-
 /* COMPONENT: PAYMENT CARD DETAILS */
 .pay-card-header {
   padding: 24px 28px;

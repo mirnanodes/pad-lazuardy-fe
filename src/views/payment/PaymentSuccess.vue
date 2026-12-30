@@ -26,9 +26,9 @@
             </svg>
           </div>
           <h1 class="text-3xl font-bold text-white mb-2">
-            Pembayaran Berhasil!
+            Bukti Pembayaran Terkirim
           </h1>
-          <p class="text-white/90 text-lg">Jadwal Tutor Sudah Dikonfirmasi</p>
+          <p class="text-white/90 text-lg">Menunggu verifikasi admin</p>
         </div>
 
         <!-- Details -->
@@ -44,12 +44,11 @@
                   clip-rule="evenodd"
                 ></path>
               </svg>
-              <span>Status: Lunas</span>
+              <span>Status: Menunggu Verifikasi</span>
             </div>
 
             <p class="text-gray-600 leading-relaxed">
-              Terima kasih! Pembayaran Anda telah berhasil diproses. Tutor akan
-              segera menghubungi Anda untuk konfirmasi jadwal belajar.
+              Terima kasih! Admin akan memeriksa bukti pembayaran Anda. Paket aktif setelah pembayaran disetujui.
             </p>
           </div>
 
@@ -70,9 +69,8 @@
               <div class="text-sm text-blue-800">
                 <p class="font-medium mb-1">Langkah Selanjutnya:</p>
                 <ul class="space-y-1 list-disc list-inside">
-                  <li>Cek email untuk konfirmasi booking</li>
-                  <li>Tutor akan menghubungi Anda via WhatsApp</li>
-                  <li>Lihat jadwal di Dashboard Anda</li>
+                  <li>Pantau statusnya di Riwayat Bayar</li>
+                  <li>Setelah disetujui, booking jadwal dengan tutor pilihanmu</li>
                 </ul>
               </div>
             </div>
@@ -90,19 +88,9 @@
               @click="router.push('/tutors')"
               class="w-full px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium transition"
             >
-              Booking Tutor Lain
+              Cari Tutor
             </button>
           </div>
-        </div>
-
-        <!-- Footer Info -->
-        <div class="bg-gray-50 px-8 py-4 text-center">
-          <p class="text-xs text-gray-500">
-            Butuh bantuan? Hubungi
-            <a href="#" class="text-primary hover:underline font-medium"
-              >Customer Service</a
-            >
-          </p>
         </div>
       </div>
     </div>

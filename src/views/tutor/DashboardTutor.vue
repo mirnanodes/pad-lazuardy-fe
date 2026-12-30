@@ -4,7 +4,7 @@
       <NavbarTutor />
     </div>
 
-    <div class="lz-main-wrapper flex flex-col flex-1">
+    <div class="flex flex-col flex-1">
       <main class="flex-1 py-8 px-6 md:px-12 max-w-[1040px] w-full mx-auto font-body">
         
         <div v-if="isLoading" class="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-black/5 shadow-sm">
@@ -23,6 +23,10 @@
             </p>
           </header>
 
+          <p v-if="errorMessage" class="mb-6 px-5 py-3 rounded-xl bg-red-50 text-red-600 text-sm font-medium">
+            {{ errorMessage }}
+          </p>
+
           <div class="mb-8">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div class="hifi-card p-6 md:p-8">
@@ -40,11 +44,11 @@
                 <p class="text-xs font-medium text-[#5a6370] mt-3">Sesi yang diselesaikan</p>
               </div>
               <div class="hifi-card p-6 md:p-8">
-                <h3 class="text-[11px] font-extrabold text-[#9ba3ab] uppercase tracking-widest mb-3">Laporan Terkirim</h3>
+                <h3 class="text-[11px] font-extrabold text-[#9ba3ab] uppercase tracking-widest mb-3">Jadwal Hari Ini</h3>
                 <p class="text-4xl font-black text-[#EF9F27] font-heading">
-                  {{ laporanTerkirim }}
+                  {{ schedulesToday }}
                 </p>
-                <p class="text-xs font-medium text-[#5a6370] mt-3">Data sementara</p>
+                <p class="text-xs font-medium text-[#5a6370] mt-3">Sesi mengajar hari ini</p>
               </div>
             </div>
           </div>
@@ -61,7 +65,7 @@
                     class="text-[#0C447C] hover:text-[#042C53] text-sm font-bold flex items-center gap-1.5 transition-colors"
                     :disabled="isLoading"
                   >
-                    <i class="fas fa-sync" :class="{ 'animate-spin': isLoading }"></i>
+                    <RefreshCw class="w-4 h-4" />
                     Refresh
                   </button>
                   <router-link
@@ -98,7 +102,7 @@
                       <td class="py-4 px-3 text-[#5a6370] font-bold">{{ index + 1 }}</td>
                       <td class="py-4 px-3 font-bold text-[#1a2332]">{{ request.name }}</td>
                       <td class="py-4 px-3 text-[#5a6370] font-medium">{{ request.subject }}</td>
-                      <td class="py-4 px-3 text-[#5a6370] font-medium">{{ request.date }} • {{ request.time }}</td>
+                      <td class="py-4 px-3 text-[#5a6370] font-medium">{{ request.schedule }} • {{ request.time }}</td>
                       <td class="py-4 px-3 text-center">
                         <button
                           @click="viewRequestDetail(request.id)"
@@ -126,7 +130,7 @@
                     @click="prevDay"
                     class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white text-[#5a6370] hover:text-[#1a2332] transition-all shadow-sm hover:shadow"
                   >
-                    <i class="fas fa-chevron-left text-xs"></i>
+                    <ChevronLeft class="w-4 h-4" />
                   </button>
 
                   <input
@@ -139,7 +143,7 @@
                     @click="nextDay"
                     class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white text-[#5a6370] hover:text-[#1a2332] transition-all shadow-sm hover:shadow"
                   >
-                    <i class="fas fa-chevron-right text-xs"></i>
+                    <ChevronRight class="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -159,7 +163,7 @@
                       class="p-5 rounded-2xl border flex flex-col md:flex-row md:justify-between md:items-center gap-4 transition-all"
                       :class="{
                         'bg-[#E1F5EE] border-[#1D9E75]/20': slot.session.status === 'berjalan',
-                        'bg-[#F4F7FB] border-black/5': slot.session.status === 'selesai',
+                        'bg-[#F4F7FB] border-black/5': ['selesai', 'terlewat', 'dibatalkan'].includes(slot.session.status),
                         'bg-[#FAEEDA] border-[#EF9F27]/20': slot.session.status === 'belum',
                       }"
                     >
@@ -168,7 +172,7 @@
                           {{ slot.session.student }}
                         </p>
                         <p class="text-[#5a6370] text-sm font-medium flex items-center gap-2">
-                          <i class="fas fa-book-open text-xs opacity-50"></i> {{ slot.session.subject }}
+                          <BookOpen class="w-4 h-4 opacity-50" /> {{ slot.session.subject }}
                         </p>
                       </div>
                       <span
@@ -200,9 +204,6 @@
                 <h2 class="text-xl font-black text-[#1a2332] font-heading">
                   Siswa Aktif
                 </h2>
-                <router-link to="/tutor/my-students" class="text-[#0C447C] hover:text-[#042C53] text-sm font-bold transition-colors">
-                  Kelola Siswa &rarr;
-                </router-link>
               </div>
               
               <div class="p-6 overflow-y-auto max-h-[350px] custom-scrollbar">
@@ -223,7 +224,7 @@
                     </tr>
                     <tr
                       v-for="student in students"
-                      :key="student.name"
+                      :key="student.packageId"
                       class="border-b border-black/5 hover:bg-[#F4F7FB] transition-colors"
                     >
                       <td class="py-4 px-3 flex items-center gap-3">
@@ -268,217 +269,74 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { BookOpen, ChevronLeft, ChevronRight, RefreshCw } from "lucide-vue-next";
 import NavbarTutor from "@/components/layout/navbar-tutor.vue";
-import {
-  getTutorSummary,
-  getTutorDashboard,
-} from "@/services/tutorDashboardService";
+import { getTutorDashboard, getTutorSummary } from "@/services/tutorAccountService";
+import { parseDateOnly, photoUrl, toDateKey } from "@/utils/format";
+import { daySchedule, pendingRequests } from "@/utils/tutorSchedule";
+import { addDays } from "@/utils/week";
 
 const router = useRouter();
 
-// Loading states
 const isLoading = ref(true);
-const dashboardData = ref(null);
-const summaryData = ref(null);
+const errorMessage = ref("");
+const dashboard = ref({});
+const summary = ref({});
+const selectedDate = ref(toDateKey(new Date()));
 
-// Get today's date in local timezone (YYYY-MM-DD)
-const getTodayDate = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+const totalStudents = computed(() => summary.value.total_students ?? "-");
+const sessionsThisMonth = computed(() => summary.value.completed_sessions_this_month ?? "-");
+const schedulesToday = computed(() => summary.value.total_schedules_today ?? "-");
 
-const selectedDate = ref(getTodayDate());
-
-// Computed properties untuk statistik
-const totalStudents = computed(() => summaryData.value?.total_students || 0);
-const sessionsThisMonth = computed(
-  () => summaryData.value?.completed_sessions_this_month || 0
+const learningRequests = computed(() => pendingRequests(dashboard.value.taken_schedules));
+const schedule = computed(() =>
+  daySchedule(dashboard.value.taken_schedules, selectedDate.value)
 );
-const laporanTerkirim = ref(0); // Dummy - sesuai permintaan user
-
-// Computed untuk daftar ajuan belajar (active schedules dari siswa)
-const learningRequests = computed(() => {
-  if (!dashboardData.value?.taken_schedules) {
-    return [];
-  }
-
-  // Filter schedule yang active (sudah dibayar, menunggu konfirmasi tutor) dan belum diterima
-  const filtered = dashboardData.value.taken_schedules.filter((schedule) => {
-    const isActive = schedule.status === "active";
-
-    // Parse date dengan benar - handle both ISO format and YYYY-MM-DD
-    let scheduleDate = new Date(schedule.date);
-    if (schedule.date && !schedule.date.includes("T")) {
-      const [year, month, day] = schedule.date.split("-").map(Number);
-      scheduleDate = new Date(year, month - 1, day);
-    }
-    scheduleDate.setHours(0, 0, 0, 0);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const isFutureDate = scheduleDate >= today;
-
-    // Lebih fleksibel: terima is_accepted === false, null, atau undefined
-    const isNotAccepted = schedule.is_accepted !== true;
-
-    return isActive && isFutureDate && isNotAccepted;
-  });
-
-  return filtered.map((schedule, index) => ({
-    id: schedule.id,
-    name: schedule.student_name || "N/A",
-    subject: schedule.subject_name || "N/A",
-    date: formatDate(schedule.date),
-    time: schedule.schedule_time ? schedule.schedule_time.substring(0, 5) : "N/A",
-  }));
-});
-
-// Computed untuk daftar siswa
-const students = computed(() => {
-  if (!dashboardData.value?.students) return [];
-
-  return dashboardData.value.students.map((student) => ({
+const students = computed(() =>
+  (dashboard.value.students || []).map((student) => ({
     id: student.student_user_id,
-    name: student.student_name || "N/A",
-    subject: student.subject_name || "N/A",
+    packageId: student.student_package_id,
+    name: student.student_name || "-",
+    subject: student.subject_name || "-",
     active: student.remaining_session > 0,
-    image:
-      student.student_photo ||
-      `https://ui-avatars.com/api/?name=${encodeURIComponent(
-        student.student_name || "S"
-      )}&size=80&background=0C447C&color=fff&bold=true`,
+    image: photoUrl(student.student_photo, student.student_name),
     remaining_session: student.remaining_session,
-    total_session: student.total_session,
-  }));
-});
+  }))
+);
 
-// Computed untuk jadwal hari ini
-const schedule = computed(() => {
-  const timeSlots = [];
-  for (let hour = 7; hour <= 20; hour++) {
-    const time = `${hour.toString().padStart(2, "0")}:00`;
-    timeSlots.push({ time, session: null });
-  }
-
-  if (!dashboardData.value?.taken_schedules) return timeSlots;
-
-  // Filter schedules untuk tanggal yang dipilih dan sudah diterima
-  const schedulesForDate = dashboardData.value.taken_schedules.filter(
-    (schedule) => {
-      const scheduleDate = schedule.date ? schedule.date.split("T")[0] : "";
-      return (
-        scheduleDate === selectedDate.value &&
-        schedule.is_accepted === true && // Only show accepted schedules
-        schedule.status === "active"
-      );
-    }
-  );
-
-  // Map schedules ke time slots
-  schedulesForDate.forEach((schedule) => {
-    const scheduleTime = schedule.schedule_time?.substring(0, 5); // "08:00:00" -> "08:00"
-    const slotIndex = timeSlots.findIndex((slot) => slot.time === scheduleTime);
-
-    if (slotIndex !== -1) {
-      timeSlots[slotIndex].session = {
-        student: schedule.student_name || "N/A",
-        subject: schedule.subject_name || "N/A",
-        status: mapScheduleStatus(schedule.status),
-      };
-    }
-  });
-
-  return timeSlots;
-});
-
-// Helper function untuk format tanggal
-const formatDate = (dateString) => {
-  if (!dateString) return "N/A";
-
-  const date = new Date(dateString);
-  const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", 
-    "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
-  ];
-
-  const dayName = days[date.getDay()];
-  const day = date.getDate();
-  const month = months[date.getMonth()];
-  const year = date.getFullYear();
-
-  return `${dayName}, ${day} ${month} ${year}`;
-};
-
-// Helper function untuk mapping status
-const mapScheduleStatus = (status) => {
-  const statusMap = {
-    completed: "selesai",
-    active: "belum", 
-    expired: "terlewat",
-    cancelled: "dibatalkan",
-  };
-  return statusMap[status] || "belum";
-};
-
-// Load dashboard data
 const loadDashboard = async () => {
-  try {
-    isLoading.value = true;
-    const [summary, dashboard] = await Promise.all([
-      getTutorSummary(),
-      getTutorDashboard(),
-    ]);
-
-    summaryData.value = summary;
-    dashboardData.value = dashboard;
-  } catch (error) {
-    console.error("Error loading dashboard:", error);
-  } finally {
-    isLoading.value = false;
+  isLoading.value = true;
+  errorMessage.value = "";
+  // Dipisah supaya ringkasan tetap tampil walau daftar jadwal gagal dimuat
+  const [summaryResult, dashboardResult] = await Promise.allSettled([
+    getTutorSummary(),
+    getTutorDashboard(),
+  ]);
+  summary.value = summaryResult.value || {};
+  dashboard.value = dashboardResult.value || {};
+  if (dashboardResult.status === "rejected") {
+    errorMessage.value = "Jadwal, ajuan, dan daftar siswa gagal dimuat dari server.";
+  } else if (summaryResult.status === "rejected") {
+    errorMessage.value = "Ringkasan gagal dimuat dari server.";
   }
+  isLoading.value = false;
 };
 
-const prevDay = () => {
-  const d = new Date(selectedDate.value);
-  d.setDate(d.getDate() - 1);
-  selectedDate.value = d.toISOString().substr(0, 10);
+const shiftDay = (days) => {
+  selectedDate.value = toDateKey(addDays(parseDateOnly(selectedDate.value), days));
 };
+const prevDay = () => shiftDay(-1);
+const nextDay = () => shiftDay(1);
 
-const nextDay = () => {
-  const d = new Date(selectedDate.value);
-  d.setDate(d.getDate() + 1);
-  selectedDate.value = d.toISOString().substr(0, 10);
-};
+const viewRequestDetail = (id) => router.push({ path: "/tutor/data-siswa", query: { id } });
+const viewAttendance = (id) => router.push({ path: "/tutor/absensi-student", query: { id } });
 
-const viewRequestDetail = (id) => {
-  router.push(`/tutor/data-siswa?id=${id}`);
-};
-
-const viewAttendance = (studentId) => {
-  router.push(`/tutor/absensi-student?id=${studentId}`);
-};
-
-onMounted(() => {
-  loadDashboard();
-});
+onMounted(loadDashboard);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
 /* SCROLLBAR CUSTOMIZATION */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
@@ -494,35 +352,5 @@ onMounted(() => {
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #9ba3ab;
-}
-
-/* ANIMASI SHIFT WRAPPER */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px;
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-/* HI-FI CARD SYSTEM */
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
 }
 </style>
