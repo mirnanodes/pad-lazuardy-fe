@@ -4,7 +4,7 @@
       <NavbarTutor />
     </div>
 
-    <div class="lz-main-wrapper flex flex-col flex-1">
+    <div class="flex flex-col flex-1">
       <!-- Back Button - Pojok Kiri Atas -->
       <div class="bg-[#1D9E75] text-white py-12 px-6">
         <div class="max-w-4xl mx-auto">
@@ -15,7 +15,7 @@
             >
               <ArrowLeft class="w-6 h-6 text-white" />
             </button>
-            <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight font-heading">Kembali</h1>
+            <h1 class="text-3xl md:text-4xl font-black text-white tracking-tight font-heading">Profil Saya</h1>
           </div>
         </div>
       </div>
@@ -28,7 +28,7 @@
           <img
             v-if="tutor"
             :src="tutor.photo"
-            :alt="tutor.nama"
+            :alt="tutor.name"
             class="w-full h-full object-cover"
           />
         </div>
@@ -74,7 +74,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Nama Lengkap</p>
-                  <p class="font-medium text-gray-800">{{ tutor.namaLengkap }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.name }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Email</p>
@@ -82,19 +82,19 @@
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Jenis Kelamin</p>
-                  <p class="font-medium text-gray-800">{{ tutor.jenisKelamin }}</p>
+                  <p class="font-medium text-gray-800">{{ formatGender(tutor.gender) }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Tanggal Lahir</p>
-                  <p class="font-medium text-gray-800">{{ tutor.tanggalLahir }}</p>
+                  <p class="font-medium text-gray-800">{{ formatDate(tutor.dateOfBirth) }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">No. Telepon</p>
-                  <p class="font-medium text-gray-800">{{ tutor.noTelepon }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.phone }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Agama</p>
-                  <p class="font-medium text-gray-800">{{ tutor.agama }}</p>
+                  <p class="font-medium text-gray-800">{{ capitalize(tutor.religion) }}</p>
                 </div>
               </div>
             </div>
@@ -107,23 +107,23 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Provinsi</p>
-                  <p class="font-medium text-gray-800">{{ tutor.provinsi }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.address.province || "-" }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Kota / Kabupaten</p>
-                  <p class="font-medium text-gray-800">{{ tutor.kota }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.address.regency || "-" }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Kecamatan</p>
-                  <p class="font-medium text-gray-800">{{ tutor.kecamatan }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.address.district || "-" }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Desa / Kelurahan</p>
-                  <p class="font-medium text-gray-800">{{ tutor.desa }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.address.subdistrict || "-" }}</p>
                 </div>
                 <div class="sm:col-span-2">
                   <p class="text-sm font-medium text-[#5a6370]">Alamat Lengkap</p>
-                  <p class="font-medium text-gray-800">{{ tutor.alamatLengkap }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.address.street || "-" }}</p>
                 </div>
               </div>
 
@@ -170,7 +170,7 @@
                     </svg>
                     <p class="text-sm font-medium">Lokasi belum tersedia</p>
                     <p class="text-xs mt-1">
-                      {{ tutor.alamatLengkap || "Alamat belum diisi" }}
+                      {{ tutor.address.street || "Alamat belum diisi" }}
                     </p>
                   </div>
                 </div>
@@ -184,46 +184,48 @@
               </h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Keahlian</p>
-                  <p class="font-medium text-gray-800">{{ tutor.keahlian }}</p>
+                  <p class="text-sm font-medium text-[#5a6370]">Mata Pelajaran</p>
+                  <p class="font-medium text-gray-800">{{ tutor.subjects.join(", ") || "-" }}</p>
                 </div>
                 <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Market Siswa</p>
-                  <p class="font-medium text-gray-800">{{ tutor.marketSiswa }}</p>
+                  <p class="text-sm font-medium text-[#5a6370]">Jenjang</p>
+                  <p class="font-medium text-gray-800">{{ tutor.levels.join(", ") || "-" }}</p>
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-[#5a6370]">Keahlian</p>
+                  <p class="font-medium text-gray-800">{{ tutor.qualification.join(", ") || "-" }}</p>
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[#5a6370]">Pengalaman</p>
-                  <p class="font-medium text-gray-800">{{ tutor.pengalaman }}</p>
+                  <p class="font-medium text-gray-800">{{ tutor.experience || "-" }}</p>
                 </div>
                 <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Skill Bahasa</p>
-                  <p class="font-medium text-gray-800">{{ tutor.skillBahasa }}</p>
+                  <p class="text-sm font-medium text-[#5a6370]">Metode Pembelajaran</p>
+                  <p class="font-medium text-gray-800">{{ capitalize(tutor.courseMode) || "-" }}</p>
                 </div>
-                <div class="sm:col-span-2">
-                  <p class="text-sm font-medium text-[#5a6370]">Organisasi</p>
-                  <p class="font-medium text-gray-800">
-                    {{ tutor.organisasi || "-" }}
-                  </p>
+                <div>
+                  <p class="text-sm font-medium text-[#5a6370]">Harga Per Pertemuan</p>
+                  <p class="font-medium text-gray-800">{{ tutor.price && formatRupiah(tutor.price) || "-" }}</p>
                 </div>
               </div>
             </div>
 
             <!-- Tentang Saya -->
             <div
-              v-if="tutor.tentangSaya && tutor.tentangSaya !== 'N/A'"
+              v-if="tutor.description"
               class="mb-8"
             >
               <h3 class="text-xl font-semibold text-[#1D9E75] mb-4 border-b pb-2">
                 Tentang Saya
               </h3>
               <p class="text-gray-700 whitespace-pre-wrap">
-                {{ tutor.tentangSaya }}
+                {{ tutor.description }}
               </p>
             </div>
 
             <!-- Riwayat Pendidikan -->
             <div
-              v-if="tutor.pendidikan && tutor.pendidikan.length > 0"
+              v-if="tutor.education.length > 0"
               class="mb-8"
             >
               <h3 class="text-xl font-semibold text-[#1D9E75] mb-4 border-b pb-2">
@@ -231,83 +233,21 @@
               </h3>
               <div class="space-y-4">
                 <div
-                  v-for="(edu, index) in tutor.pendidikan"
+                  v-for="(edu, index) in tutor.education"
                   :key="index"
                   class="bg-gray-50 rounded-lg p-4"
                 >
                   <div class="flex items-start justify-between">
                     <div class="flex-1">
-                      <span
-                        :class="[
-                          'inline-block px-2 py-0.5 text-xs font-medium rounded mb-2',
-                          edu.type === 'pendidikan'
-                            ? 'bg-blue-100 text-blue-800'
-                            : edu.type === 'pengalaman'
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-purple-100 text-purple-800',
-                        ]"
-                      >
-                        {{
-                          edu.type === "pendidikan"
-                            ? "Pendidikan"
-                            : edu.type === "pengalaman"
-                            ? "Pengalaman"
-                            : "Organisasi"
-                        }}
-                      </span>
                       <h5 class="font-semibold text-gray-800">
-                        {{ edu.title || edu.degree || "N/A" }}
+                        {{ edu.title }}
                       </h5>
                       <p class="text-sm text-gray-600">
-                        {{ edu.org || edu.institution || "N/A" }}
+                        {{ edu.org }}
                       </p>
                     </div>
-                    <span class="text-xs text-gray-500">{{
-                      edu.period || edu.year || "N/A"
-                    }}</span>
+                    <span class="text-xs text-gray-500">{{ edu.period }}</span>
                   </div>
-                  <p
-                    v-if="edu.detail || edu.description"
-                    class="text-sm text-gray-700 mt-2"
-                  >
-                    {{ edu.detail || edu.description }}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Harga & Data Bank -->
-            <div class="mb-8">
-              <h3 class="text-xl font-semibold text-[#1D9E75] mb-4 border-b pb-2">
-                Harga & Data Bank
-              </h3>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Harga Per Pertemuan</p>
-                  <p class="font-semibold text-gray-800">
-                    Rp
-                    {{
-                      tutor.hargaPerPertemuan
-                        ? tutor.hargaPerPertemuan.toLocaleString("id-ID")
-                        : "0"
-                    }}
-                  </p>
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Nama Bank</p>
-                  <p class="font-medium text-gray-800">{{ tutor.bankName }}</p>
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Nomor Rekening</p>
-                  <p class="font-medium text-gray-800">
-                    {{ tutor.bankAccountNumber }}
-                  </p>
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-[#5a6370]">Nama Pemilik Rekening</p>
-                  <p class="font-medium text-gray-800">
-                    {{ tutor.bankAccountName }}
-                  </p>
                 </div>
               </div>
             </div>
@@ -321,7 +261,7 @@
                 type="button"
                 class="w-full sm:w-auto border border-red-500 text-red-500 hover:bg-red-500 hover:text-white px-6 py-2 rounded-lg font-medium transition"
               >
-                Logout
+                Keluar
               </button>
             </div>
           </template>
@@ -332,191 +272,45 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowLeft } from "lucide-vue-next";
 import NavbarTutor from "@/components/layout/navbar-tutor.vue";
-import { getTutorProfile } from "@/services/tutorProfileService.js";
+import { logout as endSession } from "@/services/authService";
+import { getMyProfile } from "@/services/tutorAccountService";
+import { confirmAction } from "@/utils/dialog";
+import { capitalize, formatDate, formatGender, formatRupiah } from "@/utils/format";
 
 const router = useRouter();
-
 const isLoading = ref(true);
 const errorMessage = ref("");
+const tutor = ref(null);
 
-const tutor = ref({
-  namaLengkap: "",
-  email: "",
-  jenisKelamin: "",
-  tanggalLahir: "",
-  noTelepon: "",
-  agama: "",
-  photo: null,
-  provinsi: "",
-  kota: "",
-  kecamatan: "",
-  desa: "",
-  alamatLengkap: "",
-  latitude: null,
-  longitude: null,
-  keahlian: "",
-  marketSiswa: "",
-  pengalaman: "",
-  skillBahasa: "",
-  organisasi: "",
-  tentangSaya: "",
-  pendidikan: [],
-  jadwalMengajar: [],
-  hargaPerPertemuan: 0,
-  bankName: "",
-  bankAccountNumber: "",
-  bankAccountName: "",
-  documents: {
-    cv: null,
-    ktp: null,
-    ijazah: null,
-  },
-  status: "",
-  statusEnum: "",
-});
-
-// Format date to Indonesian locale
-const formatDate = (dateString) => {
-  if (!dateString || dateString === "N/A") return "N/A";
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-  } catch (error) {
-    return dateString;
-  }
-};
-
-// Ambil data profile dari backend
 const loadProfile = async () => {
+  isLoading.value = true;
+  errorMessage.value = "";
   try {
-    isLoading.value = true;
-    errorMessage.value = "";
-
-    const data = await getTutorProfile();
-    console.log("Tutor profile data:", data);
-
-    tutor.value = {
-      namaLengkap: data.namaLengkap || "",
-      email: data.email || "",
-      jenisKelamin: data.jenisKelamin || "",
-      tanggalLahir: formatDate(data.tanggalLahir),
-      noTelepon: data.noTelepon || "",
-      agama: data.agama || "",
-      photo: data.photo || "https://i.pravatar.cc/150?img=12",
-      provinsi: data.provinsi || "",
-      kota: data.kota || "",
-      kecamatan: data.kecamatan || "",
-      desa: data.desa || "",
-      alamatLengkap: data.alamatLengkap || "",
-      latitude: data.latitude || null,
-      longitude: data.longitude || null,
-      keahlian: data.keahlian || "",
-      marketSiswa: data.marketSiswa || "",
-      pengalaman: data.pengalaman || "",
-      skillBahasa: data.skillBahasa || "",
-      organisasi: data.organisasi || "",
-      tentangSaya: data.tentangSaya || "",
-      pendidikan: data.pendidikan || [],
-      jadwalMengajar: data.jadwalMengajar || [],
-      hargaPerPertemuan: data.hargaPerPertemuan || 0,
-      bankName: data.bankName || "",
-      bankAccountNumber: data.bankAccountNumber || "",
-      bankAccountName: data.bankAccountName || "",
-      documents: data.documents || {
-        cv: null,
-        ktp: null,
-        ijazah: null,
-      },
-      status: data.status || "",
-      statusEnum: data.statusEnum || "",
-    };
-  } catch (err) {
-    console.error("Gagal load profile:", err);
-    errorMessage.value = err.message || "Gagal memuat profil tutor";
-
-    if (
-      err.message?.toLowerCase().includes("unauthenticated") ||
-      err.response?.status === 401
-    ) {
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_user");
-      router.push("/login");
-    }
+    tutor.value = await getMyProfile();
+  } catch (error) {
+    errorMessage.value = error.message;
   } finally {
     isLoading.value = false;
   }
 };
 
-const editProfile = () => {
-  router.push("/tutor/edit-profile");
-};
-
-const handleBack = () => {
-  router.push("/tutor/dashboard");
-};
-
+const editProfile = () => router.push("/tutor/edit-profile");
+const handleBack = () => router.push("/tutor/dashboard");
 const logout = async () => {
-  if (confirm("Apakah Anda yakin ingin keluar?")) {
-    try {
-      // TODO: Uncomment when API ready
-      // await apiLogout();
-    } catch (e) {
-      console.error("Logout error:", e);
-    } finally {
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_user");
-      router.push("/login");
-    }
+  if (await confirmAction("Apakah Anda yakin ingin keluar?", "Keluar")) {
+    await endSession();
+    router.push("/login");
   }
 };
 
-onMounted(() => {
-  loadProfile();
-});
+onMounted(loadProfile);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-@keyframes lz-content-shift {
-  0% { margin-left: 260px; }
-  100% { margin-left: 88px; }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
-
 /* Responsif tambahan */
 @media (max-width: 640px) {
   .profile-card {

@@ -64,10 +64,9 @@ const props = defineProps({
   },
 });
 
-// Determine notification type from title/body keywords
+// Determine notification type from title keywords
 const notificationType = computed(() => {
   const title = props.notification.title?.toLowerCase() || "";
-  const body = props.notification.body?.toLowerCase() || "";
 
   if (title.includes("jadwal") || title.includes("schedule")) return "schedule";
   if (title.includes("pembayaran") || title.includes("payment"))

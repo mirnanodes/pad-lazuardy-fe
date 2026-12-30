@@ -1,0 +1,50 @@
+/* Gaya bersama halaman siswa dan tutor */
+.dashboard-scope {
+  --border: rgba(0, 0, 0, 0.08);
+}
+
+.font-heading {
+  font-family: "Nunito", sans-serif;
+}
+
+.font-body {
+  font-family: "DM Sans", sans-serif;
+}
+
+.hifi-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
+}
+
+/* Konten bergeser mengikuti sidebar yang mengecil saat halaman digulir */
+@keyframes lz-content-shift {
+  0% {
+    margin-left: 260px;
+  }
+  100% {
+    margin-left: 88px;
+  }
+}
+
+.lz-main-wrapper {
+  /* Nilai dasar untuk halaman pendek dan browser tanpa scroll-driven animation */
+  margin-left: 260px;
+}
+
+@supports (animation-timeline: scroll()) {
+  .lz-main-wrapper {
+    animation: lz-content-shift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0px 60px;
+  }
+}
+
+/* Di HP sidebar hanya berupa ikon */
+@media (max-width: 767px) {
+  .lz-main-wrapper {
+    margin-left: 64px;
+    animation: none;
+  }
+}

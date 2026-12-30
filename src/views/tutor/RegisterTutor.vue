@@ -182,9 +182,10 @@
         </button>
         <button
           @click="handleNext"
-          class="bg-teal-500 hover:bg-teal-600 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+          :disabled="submitting"
+          class="bg-teal-500 hover:bg-teal-600 text-white px-8 py-3 rounded-lg font-medium transition-colors disabled:opacity-60"
         >
-          Selanjutnya
+          {{ submitting ? "Memproses..." : "Selanjutnya" }}
         </button>
       </div>
     </div>
@@ -192,133 +193,64 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, onMounted } from "vue";
+import { ref, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import { Eye } from "lucide-vue-next";
-import { EyeClosed } from "lucide-vue-next";
+import { Eye, EyeClosed } from "lucide-vue-next";
+import { storeToRefs } from "pinia";
 import WilayahDropdown from "@/components/WilayahDropdown.vue";
 import LocationPermission from "@/components/LocationPermission.vue";
-import { useRegisterTutorStore } from "@/stores/registerStoreTutor";
-import { storeToRefs } from "pinia";
-import { initiateRegister } from "@/services/authRegister";
+import { useRegisterTutorStore } from "@/stores/registerStore";
+import { MONTHS as months, YEARS as years, useBirthDate } from "@/composables/useBirthDate";
+import { requestRegisterOtp } from "@/services/registerService";
+import { notify } from "@/utils/dialog";
 
 const router = useRouter();
 const showPassword = ref(false);
 const showLocationmodal = ref(true);
-const userLocation = ref(null);
+const submitting = ref(false);
 
-// Use Pinia store so data persists across pages and refresh
-const tutorStore = useRegisterTutorStore();
-const { form } = storeToRefs(tutorStore);
+const register = useRegisterTutorStore();
+const { form } = storeToRefs(register);
+const daysInmonth = useBirthDate(form);
 
-onMounted(() => {
-  tutorStore.loadFromStorage();
-});
-watch(form, () => tutorStore.saveToStorage(), { deep: true });
+onMounted(() => register.loadFromStorage());
+watch(form, () => register.saveToStorage(), { deep: true });
 
-const months = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
-
-const currentYear = new Date().getFullYear();
-const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
-
-const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-
-const daysInmonth = computed(() => {
-  const b = Number(form.value.tanggalLahir?.bulan || 0);
-  const t = Number(form.value.tanggalLahir?.tahun || 0);
-
-  if (!b) return 31;
-  if ([1, 3, 5, 7, 8, 10, 12].includes(b)) return 31;
-  if ([4, 6, 9, 11].includes(b)) return 30;
-  return isLeap(t) ? 29 : 28;
-});
-
-watch(
-  () => [form.value.tanggalLahir?.bulan, form.value.tanggalLahir?.tahun],
-  () => {
-    const max = daysInmonth.value;
-    if (Number(form.value.tanggalLahir.hari) > max) {
-      form.value.tanggalLahir.hari = "";
-    }
-  },
-  { immediate: true }
-);
-
-function handleGranted(loc) {
-  userLocation.value = loc;
-  // Simpan ke store
-  form.value.location = loc;
-  console.log("Location saved to tutor store:", loc);
+function handleGranted(location) {
+  form.value.location = location;
 }
 
-function handleDenied() {
-  // opsional: simpan preferensi user agar modal tidak muncul lagi
-  // localStorage.setItem('loc-permission', 'denied')
-}
+const handleDenied = () => {};
 
-const handleBack = () => {
-  router.push("/login");
-};
+const handleBack = () => router.push("/login");
+
+function validate() {
+  const { tanggalLahir, location, ...fields } = form.value;
+  const isFilled = (value) => String(value ?? "").trim() !== "";
+  if (![...Object.values(fields), ...Object.values(tanggalLahir)].every(isFilled)) {
+    return "Harap lengkapi semua data.";
+  }
+  if (fields.password.length < 8) return "Password minimal 8 karakter.";
+  if (fields.password !== fields.passwordConfirm) {
+    return "Password dan konfirmasi password tidak cocok.";
+  }
+  return "";
+}
 
 const handleNext = async () => {
-  // Basic validation: password match and length
-  if ((form.value.password || "").length < 8) {
-    alert("Password minimal 8 karakter");
+  const problem = validate();
+  if (problem) {
+    notify(problem, "warning");
     return;
   }
-
-  if (form.value.password !== form.value.passwordConfirm) {
-    alert("Password dan konfirmasi password tidak cocok");
-    return;
-  }
-
-  // Rakit payload untuk backend (sama seperti student)
-  const payload = {
-    full_name: form.value.namaLengkap,
-    email: form.value.email,
-    password: form.value.password,
-    password_confirmation: form.value.passwordConfirm,
-    gender: form.value.jenisKelamin,
-    birth_day: form.value.tanggalLahir.hari,
-    birth_month: form.value.tanggalLahir.bulan,
-    birth_year: form.value.tanggalLahir.tahun,
-    phone: form.value.nomorTelepon,
-    religion: form.value.agama,
-    address: form.value.alamat,
-    role: "tutor",
-  };
-
+  submitting.value = true;
   try {
-    const res = await initiateRegister(payload);
-    console.log("Register tutor response:", res);
-
-    // Simpan email dan token
-    const userEmail = res.email || res.data?.email || payload.email;
-    const tempToken = res.temp_token || res.data?.temp_token || res.token;
-
-    console.log("Saving tutor to localStorage:", { userEmail, tempToken });
-
-    localStorage.setItem("register:email", userEmail);
-    localStorage.setItem("register:temp_token", tempToken);
-    tutorStore.saveToStorage();
-
+    await requestRegisterOtp(form.value);
     router.push("/tutor/otp-tutor");
-  } catch (e) {
-    console.error("Register tutor error:", e);
-    alert(e.message || "Gagal melakukan registrasi.");
+  } catch (error) {
+    notify(error.message, "error");
+  } finally {
+    submitting.value = false;
   }
 };
 </script>

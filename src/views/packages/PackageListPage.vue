@@ -16,14 +16,21 @@
             Paket Belajar Lazuardy
           </h1>
           <p class="text-white/80 font-body text-base md:text-lg leading-relaxed max-w-3xl mx-auto">
-            Pilih paket sesuai durasi dan kebutuhan belajarmu. Akses ribuan materi premium dan tingkatkan prestasimu hari ini.
+            Pilih paket sesuai durasi dan kebutuhan belajarmu. Tingkatkan prestasimu bareng tutor pilihanmu.
           </p>
         </div>
       </section>
 
       <main class="flex-1 py-10 px-6 md:px-12 max-w-[1140px] mx-auto w-full font-body relative z-20">
         
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-start">
+        <p v-if="isLoading" class="py-24 text-center text-sm font-bold text-[#5a6370]">Memuat paket...</p>
+
+        <div v-else-if="errorMessage" class="py-24 text-center">
+          <p class="text-sm font-medium text-[#5a6370] mb-5">{{ errorMessage }}</p>
+          <button @click="loadPackages" class="px-6 py-2.5 bg-[#0C447C] text-white text-sm font-bold rounded-xl">Coba Lagi</button>
+        </div>
+
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-10 items-start">
           
           <div v-for="(paket, index) in paketList" :key="paket.id"
                class="hifi-card flex flex-col relative overflow-hidden transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl"
@@ -42,7 +49,7 @@
 
               <h3 class="text-3xl font-black text-white font-heading mb-3">{{ paket.nama }}</h3>
               <div class="flex items-baseline gap-3 mt-2">
-                <span class="text-base text-white/50 line-through font-medium">{{ formatPrice(paket.hargaAsli) }}</span>
+                <span v-if="paket.diskon" class="text-base text-white/50 line-through font-medium">{{ formatPrice(paket.hargaAsli) }}</span>
                 <span class="text-4xl font-black text-[#EF9F27] font-heading">{{ formatPrice(paket.hargaDiskon) }}</span>
               </div>
             </div>
@@ -67,109 +74,45 @@
 
         </div>
       </main>
-
-      <SidebarLeft v-if="showStandaloneSidebars" />
     </div>
   </div>
 </template>
 
 <script setup>
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Navbar from "@/components/layout/navbar.vue";
-import SidebarLeft from "@/components/layout/sidebar-left.vue";
+import { getPackages } from "@/services/paymentService";
+import { formatRupiah as formatPrice } from "@/utils/format";
 
 const router = useRouter();
-const showStandaloneSidebars = false;
+const paketList = ref([]);
+const isLoading = ref(true);
+const errorMessage = ref("");
 
-const paketList = [
-  {
-    id: 1,
-    nama: "Prime 6 Bulan",
-    hargaAsli: 930000,
-    hargaDiskon: 325000,
-    diskon: 65,
-    image: "https://cdn-icons-png.flaticon.com/512/6213/6213907.png",
-    deskripsi:
-      "Belajar seru dan mudah paham bareng Lazuardy! Dapatkan akses video, rangkuman, dan bank soal selama 6 bulan.",
-    fitur: [
-      "Langganan Materi Belajar Premium 6 bulan",
-      "Video Belajar, Rangkuman, Flash card, Kuis, Bank soal",
-      "Akses tanpa batas ke semua materi",
-      "Download video untuk ditonton tanpa kuota",
-      "Latihan soal dengan pembahasan lengkap",
-    ],
-  },
-  {
-    id: 2,
-    nama: "Prime 1 Tahun",
-    hargaAsli: 1440000,
-    hargaDiskon: 504000,
-    diskon: 65,
-    image: "https://cdn-icons-png.flaticon.com/512/6213/6213907.png",
-    deskripsi:
-      "Nikmati pembelajaran selama 12 bulan dengan akses penuh ke semua fitur belajar Lazuardy.",
-    fitur: [
-      "Langganan Materi Belajar Premium 12 bulan",
-      "Materi lengkap dengan video dan kuis interaktif",
-      "Akses Pegasus sepuasnya",
-      "Download video untuk ditonton offline",
-      "Lebih dari 100rb soal dengan pembahasan",
-    ],
-  },
-];
+const handleBeli = (paket) =>
+  router.push({ path: "/payment/checkout", query: { id: paket.id } });
 
-const formatPrice = (price) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price);
-};
+async function loadPackages() {
+  isLoading.value = true;
+  errorMessage.value = "";
+  try {
+    paketList.value = await getPackages();
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    isLoading.value = false;
+  }
+}
 
-const handleBeli = (paket) => {
-  router.push({
-    path: "/payment/checkout",
-    query: {
-      id: paket.id,
-      nama: paket.nama,
-      harga: paket.hargaDiskon,
-    },
-  });
-};
+onMounted(loadPackages);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
 .dashboard-scope {
   --navy: #0C447C;
   --teal: #1D9E75;
   --amber: #EF9F27;
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-/* ANIMASI SHIFT WRAPPER */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px; 
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
 }
 
 /* HI-FI CARD SYSTEM */

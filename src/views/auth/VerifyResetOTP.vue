@@ -139,13 +139,12 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from "vue";
-import { useRouter, useRoute } from "vue-router";
-import axios from "axios";
+import { useRouter } from "vue-router";
+import { requestPasswordReset, verifyPasswordReset } from "@/services/authService";
 
 const router = useRouter();
-const route = useRoute();
 
-const email = ref("");
+const email = ref(sessionStorage.getItem("reset:email") || "");
 const otpCode = ref("");
 const loading = ref(false);
 const errorMessage = ref("");
@@ -153,41 +152,16 @@ const successMessage = ref("");
 const countdown = ref(0);
 let countdownInterval = null;
 
-onMounted(() => {
-  // Get email from query params or localStorage
-  email.value = route.query.email || localStorage.getItem("reset_email") || "";
-
-  if (!email.value) {
-    errorMessage.value =
-      "Email tidak ditemukan. Silakan ulangi proses reset password.";
-    setTimeout(() => {
-      router.push("/forgot-password");
-    }, 2000);
-  }
-
-  // Start countdown for resend
-  startCountdown(60);
-});
-
-onUnmounted(() => {
-  if (countdownInterval) {
-    clearInterval(countdownInterval);
-  }
-});
-
 const startCountdown = (seconds) => {
+  clearInterval(countdownInterval);
   countdown.value = seconds;
   countdownInterval = setInterval(() => {
     countdown.value--;
-    if (countdown.value <= 0) {
-      clearInterval(countdownInterval);
-    }
+    if (countdown.value <= 0) clearInterval(countdownInterval);
   }, 1000);
 };
 
-const handleBack = () => {
-  router.push("/forgot-password");
-};
+const handleBack = () => router.push("/forgot-password");
 
 const handleVerify = async () => {
   errorMessage.value = "";
@@ -198,48 +172,17 @@ const handleVerify = async () => {
     return;
   }
 
-  const tempToken = localStorage.getItem("reset_temp_token");
-  if (!tempToken) {
-    errorMessage.value =
-      "Token tidak ditemukan. Silakan ulangi proses reset password.";
-    setTimeout(() => {
-      router.push("/forgot-password");
-    }, 2000);
-    return;
-  }
-
   loading.value = true;
-
   try {
-    const response = await axios.patch(
-      "http://localhost:8000/api/forgot-password/verify",
-      {
-        otp_code: otpCode.value,
-        temp_token: tempToken,
-      }
-    );
-
-    console.log("Verify response:", response.data);
-
-    // Simpan reset token untuk step berikutnya
-    localStorage.setItem("reset_token", response.data.token);
-
+    const { token } = await verifyPasswordReset({
+      otp: otpCode.value,
+      tempToken: sessionStorage.getItem("reset:temp_token"),
+    });
+    sessionStorage.setItem("reset:token", token);
     successMessage.value = "Kode OTP berhasil diverifikasi!";
-
-    // Redirect ke halaman reset password
-    setTimeout(() => {
-      router.push("/reset-password");
-    }, 1500);
+    setTimeout(() => router.push("/reset-password"), 1000);
   } catch (error) {
-    console.error("Error verifying OTP:", error);
-
-    if (error.response?.data?.message) {
-      errorMessage.value = error.response.data.message;
-    } else if (error.response?.status === 400) {
-      errorMessage.value = "Kode OTP tidak valid atau sudah kadaluarsa.";
-    } else {
-      errorMessage.value = "Gagal memverifikasi kode OTP. Silakan coba lagi.";
-    }
+    errorMessage.value = error.message;
   } finally {
     loading.value = false;
   }
@@ -249,35 +192,28 @@ const handleResend = async () => {
   errorMessage.value = "";
   successMessage.value = "";
   loading.value = true;
-
   try {
-    const response = await axios.post(
-      "http://localhost:8000/api/forgot-password",
-      {
-        email: email.value,
-      }
-    );
-
-    console.log("Resend response:", response.data);
-
-    // Update temp_token
-    localStorage.setItem("reset_temp_token", response.data.temp_token);
-
+    const { temp_token: tempToken } = await requestPasswordReset(email.value);
+    sessionStorage.setItem("reset:temp_token", tempToken);
     successMessage.value = "Kode OTP baru telah dikirim ke email Anda.";
-
-    // Restart countdown
-    startCountdown(60);
-
-    // Clear OTP input
     otpCode.value = "";
+    startCountdown(60);
   } catch (error) {
-    console.error("Error resending OTP:", error);
-    errorMessage.value =
-      error.response?.data?.message || "Gagal mengirim ulang kode OTP.";
+    errorMessage.value = error.message;
   } finally {
     loading.value = false;
   }
 };
+
+onMounted(() => {
+  if (!email.value || !sessionStorage.getItem("reset:temp_token")) {
+    router.replace("/forgot-password");
+    return;
+  }
+  startCountdown(60);
+});
+
+onUnmounted(() => clearInterval(countdownInterval));
 </script>
 
 <style scoped>

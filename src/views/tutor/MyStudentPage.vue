@@ -4,7 +4,7 @@
       <NavbarTutor />
     </div>
 
-    <div class="lz-main-wrapper flex flex-col flex-1">
+    <div class="flex flex-col flex-1">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex items-center justify-center min-h-screen">
         <div
@@ -192,15 +192,17 @@
 </template>
 
 <script setup>
+import { onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, MapPin } from "lucide-vue-next";
-import { ref, onMounted } from "vue";
-import { useRouter, useRoute } from "vue-router";
-import NavbarTutor from "../../components/layout/navbar-tutor.vue";
+import NavbarTutor from "@/components/layout/navbar-tutor.vue";
 import {
-  getStudentDetail,
   acceptLearningRequest,
+  getStudentDetail,
   rejectLearningRequest,
-} from "@/services/tutorDashboardService";
+} from "@/services/tutorAccountService";
+import { confirmAction, notify } from "@/utils/dialog";
+import { avatarUrl as getDefaultAvatar } from "@/utils/format";
 
 const router = useRouter();
 const route = useRoute();
@@ -208,107 +210,38 @@ const isLoading = ref(true);
 const processing = ref(false);
 const student = ref(null);
 
-const getDefaultAvatar = (name) => {
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    name || "Student"
-  )}&size=300&background=41a6c2&color=fff&bold=true`;
-};
+const goBack = () => router.push("/tutor/dashboard");
+
+async function respond(action, question, successMessage) {
+  if (!(await confirmAction(question, "Konfirmasi Ajuan"))) return;
+  processing.value = true;
+  try {
+    await action(route.query.id);
+    await notify(successMessage, "success");
+    goBack();
+  } catch (error) {
+    notify(error.message, "error");
+  } finally {
+    processing.value = false;
+  }
+}
+
+const acceptStudent = () =>
+  respond(acceptLearningRequest, `Terima siswa ${student.value.nama}?`, "Siswa berhasil diterima!");
+const rejectStudent = () =>
+  respond(rejectLearningRequest, `Tolak siswa ${student.value.nama}?`, "Ajuan siswa ditolak.");
 
 onMounted(async () => {
-  const takenScheduleId = route.query.id;
-
-  if (!takenScheduleId) {
-    alert("ID tidak valid");
-    router.push("/tutor/dashboard");
-    return;
-  }
-
   try {
-    isLoading.value = true;
-    const data = await getStudentDetail(takenScheduleId);
-    student.value = data;
-    console.log("Student detail loaded:", data);
+    student.value = await getStudentDetail(route.query.id);
   } catch (error) {
-    console.error("Error loading student detail:", error);
-    alert("Gagal memuat data siswa");
-    router.push("/tutor/dashboard");
+    await notify(error.message, "error");
+    goBack();
   } finally {
     isLoading.value = false;
   }
 });
-
-const goBack = () => {
-  router.push("/tutor/dashboard");
-};
-
-const acceptStudent = async () => {
-  if (!confirm(`Terima siswa ${student.value.nama}?`)) {
-    return;
-  }
-
-  try {
-    processing.value = true;
-    await acceptLearningRequest(student.value.id);
-    alert("Siswa berhasil diterima! Siswa akan masuk ke daftar siswa Anda.");
-    router.push("/tutor/dashboard");
-  } catch (error) {
-    console.error("Error accepting student:", error);
-    alert("Gagal menerima siswa");
-  } finally {
-    processing.value = false;
-  }
-};
-
-const rejectStudent = async () => {
-  if (!confirm(`Tolak siswa ${student.value.nama}?`)) {
-    return;
-  }
-
-  try {
-    processing.value = true;
-    await rejectLearningRequest(student.value.id);
-    alert("Siswa ditolak!");
-    router.push("/tutor/dashboard");
-  } catch (error) {
-    console.error("Error rejecting student:", error);
-    alert("Gagal menolak siswa");
-  } finally {
-    processing.value = false;
-  }
-};
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-@keyframes lz-content-shift {
-  0% { margin-left: 260px; }
-  100% { margin-left: 88px; }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
 </style>

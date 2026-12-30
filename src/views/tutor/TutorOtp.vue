@@ -81,146 +81,25 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from "vue";
+import { computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
-
-import { resendOtp, verifyEmail } from "@/services/authRegister";
-
-/**
- * Props opsional:
- * - email: alamat email tujuan OTP
- * - nextPath: route tujuan setelah verifikasi
- */
-const props = defineProps({
-  email: { type: String, default: "" },
-  nextPath: { type: String, default: "/tutor/register-lanjutan" },
-});
+import { useRegisterTutorStore } from "@/stores/registerStore";
+import { useRegisterOtp } from "@/composables/useRegisterOtp";
 
 const router = useRouter();
-const boxes = ref([]); // refs ke 4/6 input
-const digits = ref(["", "", "", ""]);
-const busy = ref(false);
-const msg = ref("");
-const err = ref("");
-const verified = ref(false);
+const register = useRegisterTutorStore();
+const targetEmail = computed(() => register.form.email);
 
-const cooldown = ref(0);
-let timer = null;
+const handleBack = () => router.push("/tutor/register");
+const handleSubmit = () => router.push("/tutor/register-lanjutan");
 
-const targetEmail = computed(() => {
-  const email = props.email || localStorage.getItem("register:email") || "";
-  console.log("Target email in tutor OTP:", email);
-  return email;
-});
-
-const code = computed(() => digits.value.join("").replace(/\D/g, ""));
-
-function focusBox(i) {
-  nextTick(() => {
-    const el = boxes.value[i];
-    if (el && typeof el.focus === "function") el.focus();
-  });
-}
-
-function onInput(i) {
-  // hanya angka
-  digits.value[i] = digits.value[i].replace(/\D/g, "").slice(0, 1);
-  if (digits.value[i] && i < digits.value.length - 1) {
-    focusBox(i + 1);
-  }
-}
-
-function onBackspace(i) {
-  if (digits.value[i]) {
-    digits.value[i] = "";
-    return;
-  }
-  if (i > 0) {
-    focusBox(i - 1);
-    digits.value[i - 1] = "";
-  }
-}
-
-function onPaste(e) {
-  const text = (e.clipboardData?.getData("text") ?? "").replace(/\D/g, "");
-  if (!text) return;
-  const limit = digits.value.length;
-  for (let i = 0; i < limit; i++) {
-    digits.value[i] = text[i] ?? "";
-  }
-  // fokus ke akhir
-  const last = Math.min(text.length, limit) - 1;
-  focusBox(last >= 0 ? last : 0);
-}
-
-function startCooldown(sec = 30) {
-  cooldown.value = sec;
-  clearInterval(timer);
-  timer = setInterval(() => {
-    cooldown.value--;
-    if (cooldown.value <= 0) clearInterval(timer);
-  }, 1000);
-}
-
-async function sendOtp() {
-  try {
-    busy.value = true;
-    err.value = "";
-    msg.value = "";
-
-    const email = targetEmail.value;
-    if (!email) throw new Error("Email tidak ditemukan");
-
-    const res = await resendOtp({ email });
-    msg.value = res?.message || "OTP terkirim";
-    startCooldown(30);
-  } catch (e) {
-    err.value = e?.response?.data?.message || e.message || "Gagal kirim OTP";
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function verifyOtp() {
-  try {
-    busy.value = true;
-    err.value = "";
-    msg.value = "";
-
-    const email = targetEmail.value;
-    if (!email) throw new Error("Email tidak ditemukan");
-    if (code.value.length !== 4) throw new Error("Masukkan 4 digit OTP");
-
-    const res = await verifyEmail({
-      email,
-      otp: code.value,
-    });
-
-    msg.value = res?.message || "OTP valid";
-    verified.value = true;
-  } catch (e) {
-    verified.value = false;
-    err.value = e?.response?.data?.message || e.message || "OTP salah";
-  } finally {
-    busy.value = false;
-  }
-}
-
-const handleBack = () => {
-  router.push("/tutor/register");
-};
-
-const handleSubmit = () => {
-  if (!verified.value) {
-    err.value = "Harap verifikasi OTP terlebih dahulu";
-    return;
-  }
-  // Redirect ke halaman berikutnya
-  router.push(props.nextPath || "/tutor/register-lanjutan");
-};
+const {
+  boxes, digits, busy, msg, err, verified, cooldown, code,
+  onInput, onBackspace, onPaste, sendOtp, verifyOtp,
+} = useRegisterOtp(() => register.form.email);
 
 onMounted(() => {
-  // auto fokus input pertama
-  focusBox(0);
+  // Password tidak disimpan di browser, jadi pendaftaran diulang jika halaman dimuat ulang
+  if (!register.form.password) router.replace("/tutor/register");
 });
 </script>

@@ -22,6 +22,8 @@
           </div>
         </header>
 
+        <p v-if="errorMessage" class="mb-6 px-5 py-3 rounded-xl bg-red-50 text-red-600 text-sm font-medium">{{ errorMessage }}</p>
+
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-8">
           
           <div class="xl:col-span-8 space-y-6">
@@ -56,7 +58,7 @@
                 <hr class="my-4 border-black/5" />
                 <div class="flex justify-between items-center">
                   <span class="text-xs text-[#5a6370] font-medium">Sisa Pertemuan</span>
-                  <span class="text-xl font-black text-[#0C447C] font-heading">{{ sisaSesi }} <span class="text-xs font-normal text-[#9ba3ab]">/ {{ totalSesi }}</span></span>
+                  <span class="text-xl font-black text-[#0C447C] font-heading">{{ paketAktif?.sisa ?? 0 }} <span class="text-xs font-normal text-[#9ba3ab]">/ {{ paketAktif?.total ?? 0 }}</span></span>
                 </div>
               </div>
 
@@ -68,7 +70,7 @@
                   <span class="text-2xl font-black text-[#1D9E75] font-heading">{{ Math.round(progressPercent) }}%</span>
                 </div>
                 <div class="text-xs font-bold text-[#5a6370] uppercase">Pencapaian</div>
-                <div class="text-base font-bold text-[#1a2332] font-heading mb-4 mt-1 line-clamp-1">{{ progress.mapel || 'Progress Belajar' }}</div>
+                <div class="text-base font-bold text-[#1a2332] font-heading mb-4 mt-1 line-clamp-1">{{ paketAktif?.mapel || 'Progress Belajar' }}</div>
                 <div class="h-2 w-full bg-[#EEF2F7] rounded-full overflow-hidden">
                   <div class="h-full bg-[#1D9E75] rounded-full" :style="{ width: progressPercent + '%' }"></div>
                 </div>
@@ -79,7 +81,7 @@
                   <svg class="w-5 h-5 text-[#185FA5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                 </div>
                 <div class="text-xs font-bold text-[#5a6370] uppercase">Jadwal Mendatang</div>
-                <div class="text-base font-extrabold text-[#1a2332] font-heading mt-1">{{ progress.jadwalBerikut !== 'Belum ada jadwal' ? 'Tersedia' : 'Belum Ada' }}</div>
+                <div class="text-base font-extrabold text-[#1a2332] font-heading mt-1">{{ jadwalList.length ? 'Tersedia' : 'Belum Ada' }}</div>
                 <div class="mt-4">
                    <button @click="router.push('/student/schedule')" class="text-sm font-bold text-[#185FA5] hover:underline">+ Atur jadwal &rarr;</button>
                 </div>
@@ -97,17 +99,17 @@
               </div>
 
               <div v-else-if="jadwalList.length > 0" class="p-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div v-for="(jadwal, index) in jadwalList" :key="index" 
+                <div v-for="jadwal in jadwalList" :key="jadwal.id" 
                      class="p-5 rounded-xl border border-black/5 hover:border-[#1D9E75]/30 hover:bg-[#EEF2F7]/50 transition-all flex items-center gap-5">
                   <div class="w-14 h-14 rounded-xl bg-[#F4F7FB] flex flex-col items-center justify-center shrink-0 border border-black/5">
-                    <span class="text-xs font-black text-[#5a6370] uppercase">{{ jadwal.waktu.split(',')[0].substring(0,3) }}</span>
-                    <span class="text-xl font-black text-[#1a2332] leading-none mt-1">{{ jadwal.waktu.split(',')[1]?.trim().match(/\d+/)?.[0] || '—' }}</span>
+                    <span class="text-xs font-black text-[#5a6370] uppercase">{{ jadwal.hari }}</span>
+                    <span class="text-xl font-black text-[#1a2332] leading-none mt-1">{{ jadwal.tanggal }}</span>
                   </div>
                   <div class="min-w-0">
                     <div class="text-sm font-bold text-[#1a2332] truncate">{{ jadwal.matkul }}</div>
                     <div class="text-xs text-[#5a6370] mt-1 flex items-center gap-1.5">
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                      {{ jadwal.waktu.split(',')[1] || jadwal.waktu }}
+                      {{ jadwal.waktu }}
                     </div>
                   </div>
                 </div>
@@ -146,10 +148,10 @@
                   
                   <div class="flex-1 min-w-0">
                     <div class="text-sm font-black text-[#1a2332] truncate font-heading">{{ tutor.name }}</div>
-                    <div class="text-xs text-[#5a6370] truncate mt-0.5">{{ tutor.keahlian || tutor.subject }}</div>
+                    <div class="text-xs text-[#5a6370] truncate mt-0.5">{{ tutor.subject }}</div>
                   </div>
                   
-                  <span class="px-2.5 py-1 bg-[#E1F5EE] text-[#0F6E56] text-[10px] font-black rounded-md shrink-0">ONLINE</span>
+                  <span class="px-2.5 py-1 bg-[#E1F5EE] text-[#0F6E56] text-[10px] font-black rounded-md shrink-0 uppercase">{{ tutor.mode }}</span>
                 </div>
               </div>
 
@@ -174,119 +176,52 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { useRouter, RouterLink } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import Navbar from "@/components/layout/navbar.vue";
 import FooterStudent from "@/components/layout/footer.vue";
-import { getMe } from "@/services/authService.js";
-import {
-  getStudentDashboard,
-  getRecommendedTutors,
-} from "@/services/studentDashboardService";
+import { getStudentDashboard } from "@/services/studentService";
+import { getRecommendedTutors } from "@/services/tutorService";
+import { getUser } from "@/services/session";
+import { avatarUrl, formatDate, formatTime } from "@/utils/format";
 
-const user = ref(null);
-const isLoadingDashboard = ref(false);
-const isLoadingTutors = ref(false);
 const router = useRouter();
+const user = getUser();
 
+const isLoadingDashboard = ref(true);
+const isLoadingTutors = ref(true);
+const errorMessage = ref("");
 const paketAktif = ref(null);
-const progress = ref({
-  program: "",
-  mapel: "",
-  tutor: "",
-  totalSesi: 0,
-  sesiSelesai: 0,
-  jadwalBerikut: "Belum ada jadwal",
-  updatedAt: "",
-});
-
 const jadwalList = ref([]);
 const tutors = ref([]);
 
-const totalSesi = computed(() => paketAktif?.value?.totalSesi ?? 0);
-const sisaSesi = computed(() => {
-  if (!paketAktif.value) return 0;
-  return paketAktif.value.totalSesi - paketAktif.value.sesiTerpakai;
-});
-
 const progressPercent = computed(() => {
-  const t = progress.value.totalSesi || 1;
-  return (progress.value.sesiSelesai / t) * 100;
+  const { total, terpakai } = paketAktif.value || {};
+  return total ? (terpakai / total) * 100 : 0;
 });
-
-function formatDate(dateStr) {
-  if (!dateStr) return "-";
-  try {
-    const d = new Date(dateStr);
-    if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
-    }
-  } catch (_) {}
-  return String(dateStr);
-}
-
-function formatJadwal(dateStr, timeStr) {
-  if (!dateStr && !timeStr) return "-";
-  let tgl = dateStr;
-  try {
-    const d = new Date(dateStr);
-    if (!Number.isNaN(d.getTime())) {
-      tgl = d.toLocaleDateString("id-ID", {
-        weekday: "short",
-        day: "2-digit",
-        month: "short",
-      });
-    }
-  } catch (_) {}
-  return [tgl, timeStr].filter(Boolean).join(", ");
-}
 
 async function loadDashboard() {
   try {
-    isLoadingDashboard.value = true;
-    const meRes = await getMe();
-    user.value = meRes.user;
-
-    const dashRes = await getStudentDashboard();
-    const data = dashRes.data || dashRes;
-
-    const packages = data.packages || [];
-    if (packages.length > 0) {
-      const pkg = packages[0];
-      const totalPertemuan = pkg.package_session ?? 0;
-      const sisaPertemuan = pkg.remaining_session ?? totalPertemuan;
-      const pertemuanSelesai = totalPertemuan - sisaPertemuan;
-
+    const data = await getStudentDashboard();
+    const active = (data.packages || []).find((p) => p.remaining_session > 0);
+    if (active) {
       paketAktif.value = {
-        nama: pkg.package_name || "Paket Belajar",
-        totalSesi: totalPertemuan,
-        sesiTerpakai: pertemuanSelesai,
-        berlakuSampai: pkg.end_date || null,
+        nama: active.package_name,
+        mapel: active.subject_name,
+        total: active.package_session,
+        sisa: active.remaining_session,
+        terpakai: active.used_session,
       };
-
-      progress.value.program = pkg.package_name || "Paket Belajar";
-      progress.value.mapel = pkg.subject_name || "Mapel";
-      progress.value.tutor = pkg.tutor_name || "-";
-      progress.value.totalSesi = totalPertemuan;
-      progress.value.sesiSelesai = pertemuanSelesai;
     }
-
-    const upcoming = data.upcoming_schedules || [];
-    jadwalList.value = upcoming.map((js) => ({
-      matkul: js.subject_name || "-",
-      waktu: formatJadwal(js.date, js.schedule_time),
+    jadwalList.value = (data.upcoming_schedules || []).map((s) => ({
+      id: s.id,
+      hari: formatDate(s.date, { weekday: "short" }),
+      tanggal: formatDate(s.date, { day: "numeric" }),
+      matkul: s.subject_name || "-",
+      waktu: `${formatDate(s.date, { day: "numeric", month: "short" })}, ${formatTime(s.schedule_time)}`,
     }));
-
-    if (upcoming.length > 0) {
-      const first = upcoming[0];
-      progress.value.jadwalBerikut = formatJadwal(first.date, first.schedule_time);
-    }
-  } catch (err) {
-    console.error("Gagal load dashboard:", err);
+  } catch (error) {
+    errorMessage.value = error.message;
   } finally {
     isLoadingDashboard.value = false;
   }
@@ -294,76 +229,21 @@ async function loadDashboard() {
 
 async function loadRecommendedTutors() {
   try {
-    isLoadingTutors.value = true;
-    const recRes = await getRecommendedTutors(1);
-    const recData = recRes.data || recRes;
-
-    console.log("Raw tutor data from backend:", recData);
-
-    tutors.value = (recData || []).map((t) => {
-      const fallbackName = t.tutor_name || t.name || "Tutor";
-
-      let photoUrl;
-      if (t.tutor_photo && t.tutor_photo !== "default" && t.tutor_photo !== null) {
-        photoUrl = `http://localhost:8000/storage/${t.tutor_photo}`;
-      } else {
-        photoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(fallbackName)}&size=200&background=0C447C&color=fff&bold=true`;
-      }
-
-      console.log(`Tutor ${fallbackName} photo:`, t.tutor_photo, "=>", photoUrl);
-
-      return {
-        id: t.tutor_id || t.id,
-        name: fallbackName,
-        keahlian: t.keahlian || (t.subjects || []).map((s) => s.subject_name).join(", ") || "Umum",
-        subject: (t.subjects || []).map((s) => s.subject_name).join(", "),
-        rating: t.rating ?? 0,
-        totalReviews: t.total_reviews ?? 0,
-        totalStudents: t.total_students ?? 0,
-        totalSessions: t.total_sessions ?? 0,
-        courseMode: t.course_mode || "online",
-        photo: photoUrl,
-        whatsapp: t.telephone_number || "",
-        bio: t.description || "",
-        education: t.education || "",
-        price: t.price || 0,
-      };
-    });
-
-    console.log("Mapped tutors:", tutors.value);
-  } catch (err) {
-    console.error("Gagal load tutor rekomendasi:", err);
+    tutors.value = await getRecommendedTutors();
+  } catch (error) {
+    errorMessage.value = error.message;
   } finally {
     isLoadingTutors.value = false;
   }
 }
 
-function handleTutorPhotoError(event, tutorName = "Tutor") {
-  console.log("Image load error for tutor:", tutorName);
-  event.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(tutorName)}&size=200&background=0C447C&color=fff&bold=true`;
+function handleTutorPhotoError(event, name) {
+  event.target.onerror = null;
+  event.target.src = avatarUrl(name);
 }
 
-function goToTutorDetail(tutor) {
-  router.push({
-    path: "/tutors/tutor-detail",
-    query: {
-      id: tutor.id,
-      name: tutor.name,
-      subject: tutor.subject,
-      keahlian: tutor.keahlian,
-      rating: tutor.rating,
-      totalReviews: tutor.totalReviews,
-      totalStudents: tutor.totalStudents,
-      totalSessions: tutor.totalSessions,
-      courseMode: tutor.courseMode,
-      photo: tutor.photo,
-      whatsapp: tutor.whatsapp,
-      bio: tutor.bio,
-      education: tutor.education,
-      price: tutor.price,
-    },
-  });
-}
+const goToTutorDetail = (tutor) =>
+  router.push({ path: "/tutors/tutor-detail", query: { id: tutor.id } });
 
 onMounted(() => {
   loadDashboard();
@@ -372,37 +252,10 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
 .dashboard-scope {
   --navy: #0C447C;
   --teal: #1D9E75;
   --amber: #EF9F27;
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-/* ANIMASI SHIFT WRAPPER (Target akhir disesuaikan ke 88px) */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px; 
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
 }
 
 /* HI-FI CARD SYSTEM */

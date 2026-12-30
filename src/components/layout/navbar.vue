@@ -11,7 +11,6 @@
             src="@/assets/logo2.svg"
             alt="Bimbel Lazuardy"
             class="lz-logo-img"
-            @error="handleLogoError"
           />
         </div>
 
@@ -38,7 +37,7 @@
           >
             <div class="lz-avatar-circle">
               <img
-                v-if="student.photo && student.photo !== 'default'"
+                v-if="student.photo"
                 :src="student.photo"
                 :alt="student.name"
                 class="lz-avatar-img"
@@ -59,13 +58,10 @@
             <!-- Profile Tooltip on Hover -->
             <transition name="lz-fade">
               <div v-if="showProfileTooltip" class="lz-profile-tooltip">
-                <div v-if="isLoadingProfile" class="lz-tooltip-loading">
-                  <div class="lz-tooltip-spinner"></div>
-                </div>
-                <div v-else class="lz-tooltip-content">
+                <div class="lz-tooltip-content">
                   <div class="lz-tooltip-avatar">
                     <img
-                      v-if="student.photo && student.photo !== 'default'"
+                      v-if="student.photo"
                       :src="student.photo"
                       :alt="student.name"
                       class="lz-avatar-img"
@@ -92,11 +88,7 @@
     <div class="lz-spacer" aria-hidden="true"></div>
 
     <!-- LEFT SIDEBAR Component -->
-    <SidebarLeft
-      :isOpen="sidebarOpen"
-      :active="activeMenu"
-      @close="closeSidebar"
-    />
+    <SidebarLeft />
 
     <!-- RIGHT SIDEBAR (Notifications) Component -->
     <SidebarRight
@@ -108,233 +100,52 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { Bell } from "lucide-vue-next";
-import { CircleUser } from "lucide-vue-next";
 import SidebarLeft from "./sidebar-left.vue";
 import SidebarRight from "./sidebar-right.vue";
-import { getMe } from "@/services/authService";
 import { getUnreadCount } from "@/services/notificationService";
+import { getUser } from "@/services/session";
+import { storageUrl } from "@/utils/format";
 
 const router = useRouter();
-const route = useRoute();
 
-const activeMenu = computed(() => {
-  const path = route.path;
-  if (path.includes("/student/dashboard")) return "dashboard";
-  if (path.includes("/package") || path.includes("/packages")) return "paket";
-  if (path.includes("/student/schedule")) return "jadwal";
-  if (path.includes("/contact")) return "hubungi";
-  if (path.includes("/about")) return "tentang";
-  return "";
-});
-
-const isScrolled = ref(false);
 const navHeight = "75px";
-const sidebarOpen = ref(false);
 const notificationOpen = ref(false);
 const showProfileTooltip = ref(false);
 const notificationCount = ref(0);
-const isLoadingNotifications = ref(false);
 
+const user = getUser();
 const student = ref({
-  name: "User",
-  email: "",
-  photo: "default",
-  address: "",
-  phone: "",
-  class: "",
-  school: "",
-  progress: 0,
+  name: user?.name || "User",
+  email: user?.email || "",
+  photo: storageUrl(user?.profile_photo_url),
 });
 
-const isLoadingProfile = ref(false);
-const profileFetched = ref(false);
-
-const fetchProfileData = async () => {
-  if (profileFetched.value || isLoadingProfile.value) {
-    return;
-  }
-
-  try {
-    isLoadingProfile.value = true;
-
-    const token = localStorage.getItem("auth_token");
-    if (!token) {
-      console.warn("No auth token found, skipping profile fetch");
-      profileFetched.value = true;
-      return;
-    }
-
-    const cachedUser = localStorage.getItem("auth_user");
-    if (cachedUser) {
-      try {
-        const user = JSON.parse(cachedUser);
-        console.log("Cached user data:", user);
-        console.log("Photo URL:", user.photo || user.profile_photo_url);
-
-        let photoUrl = "default";
-        if (user.profile_photo_url) {
-          photoUrl = `http://localhost:8000/storage/${user.profile_photo_url}`;
-        } else if (user.photo && user.photo !== "default") {
-          photoUrl = user.photo.startsWith("http")
-            ? user.photo
-            : `http://localhost:8000/storage/${user.photo}`;
-        }
-
-        student.value = {
-          name: user.name || "User",
-          email: user.email || "",
-          photo: photoUrl,
-          address: user.address || "",
-          phone: user.phone || "",
-          class: user.class || user.class_name || "",
-          school: user.school || user.school_name || "",
-          progress: user.progress || 0,
-        };
-        profileFetched.value = true;
-        isLoadingProfile.value = false;
-        return;
-      } catch (e) {
-        console.error("Failed to parse cached user:", e);
-      }
-    }
-
-    const res = await getMe();
-    const user = res.user || res.data || res;
-
-    console.log("API response:", res);
-    console.log("User data from API:", user);
-    console.log("Photo from API:", user.photo || user.profile_photo_url);
-
-    let photoUrl = "default";
-    if (user.profile_photo_url) {
-      photoUrl = `http://localhost:8000/storage/${user.profile_photo_url}`;
-    } else if (user.photo && user.photo !== "default") {
-      photoUrl = user.photo.startsWith("http")
-        ? user.photo
-        : `http://localhost:8000/storage/${user.photo}`;
-    }
-
-    student.value = {
-      name: user.name || "User",
-      email: user.email || "",
-      photo: photoUrl,
-      address: user.address || "",
-      phone: user.phone || "",
-      class: user.class || user.class_name || "",
-      school: user.school || user.school_name || "",
-      progress: user.progress || 0,
-    };
-
-    profileFetched.value = true;
-  } catch (error) {
-    console.error("Failed to fetch profile:", error);
-    student.value = {
-      name: "User",
-      email: "",
-      photo: "default",
-      address: "",
-      phone: "",
-      class: "",
-      school: "",
-      progress: 0,
-    };
-    profileFetched.value = true;
-  } finally {
-    isLoadingProfile.value = false;
-  }
-};
-
 const fetchNotificationCount = async () => {
-  if (isLoadingNotifications.value) return;
-
   try {
-    isLoadingNotifications.value = true;
-    const token = localStorage.getItem("auth_token");
-
-    if (!token) {
-      console.warn("No auth token found, skipping notification fetch");
-      return;
-    }
-
-    const res = await getUnreadCount();
-    notificationCount.value = res.unread_count || res.count || 0;
-  } catch (error) {
-    console.error("Failed to fetch notification count:", error);
+    notificationCount.value = await getUnreadCount();
+  } catch {
     notificationCount.value = 0;
-  } finally {
-    isLoadingNotifications.value = false;
-  }
-};
-
-const toggleSidebar = () => {
-  sidebarOpen.value = !sidebarOpen.value;
-  if (sidebarOpen.value) {
-    notificationOpen.value = false;
   }
 };
 
 const toggleNotification = () => {
-  console.log("Toggle notification clicked, current state:", notificationOpen.value);
   notificationOpen.value = !notificationOpen.value;
-  console.log("New state:", notificationOpen.value);
-  if (notificationOpen.value) {
-    sidebarOpen.value = false;
-  }
 };
-
-const handleProfileClick = () => {
-  showProfileTooltip.value = false;
-  router.push("/student/profile-student");
-};
-
-const closeSidebar = () => {
-  sidebarOpen.value = false;
-};
-
 const closeNotification = () => {
   notificationOpen.value = false;
 };
-
-const handleLogoError = (event) => {
-  console.error("Logo failed to load");
-  event.target.style.display = "none";
+const handleProfileClick = () => router.push("/student/profile-student");
+const handlePhotoError = () => {
+  student.value.photo = "";
 };
 
-const handlePhotoError = (event) => {
-  console.warn("Profile photo failed to load");
-  event.target.style.display = "none";
-  student.value.photo = "default";
-};
-
-let scrollTimeout;
-const handleScroll = () => {
-  if (scrollTimeout) return;
-  scrollTimeout = setTimeout(() => {
-    isScrolled.value = window.scrollY > 20;
-    scrollTimeout = null;
-  }, 100);
-};
-
-onMounted(() => {
-  window.addEventListener("scroll", handleScroll, { passive: true });
-  fetchProfileData();
-  fetchNotificationCount();
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("scroll", handleScroll);
-  if (scrollTimeout) {
-    clearTimeout(scrollTimeout);
-  }
-});
+onMounted(fetchNotificationCount);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap');
-
 /*
   ─────────────────────────────────────────────────────────────
   Scroll-driven — Navbar full-width dengan animasi shadow + radius

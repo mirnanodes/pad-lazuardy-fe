@@ -62,7 +62,9 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { GraduationCap } from "lucide-vue-next";
 import { Users } from "lucide-vue-next";
-import axios from "axios";
+import { startSession } from "@/services/authService";
+import { api } from "@/services/http";
+import { homePathFor } from "@/services/session";
 
 const route = useRoute();
 const router = useRouter();
@@ -101,46 +103,14 @@ async function handleSubmit() {
   error.value = "";
 
   try {
-    console.log("Setting role:", selectedRole.value);
-
-    // Kirim role ke backend
-    const response = await axios.post(
-      "http://localhost:8000/api/auth/social/set-role",
-      {
-        role: selectedRole.value,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${onboardingToken.value}`,
-        },
-      }
-    );
-
-    const data = response.data;
-    console.log("Set role response:", data);
-
-    // Simpan token sebagai auth_token
-    localStorage.setItem("auth_token", onboardingToken.value);
-
-    // Update user data di localStorage dengan role baru
-    if (data.user) {
-      localStorage.setItem("auth_user", JSON.stringify(data.user));
-    }
-
-    // Redirect berdasarkan role
-    if (selectedRole.value === "student") {
-      alert("Role Student berhasil disimpan!");
-      router.replace("/student/dashboard");
-    } else if (selectedRole.value === "tutor") {
-      alert("Role Tutor berhasil disimpan! Silakan lengkapi profil Anda.");
-      router.replace("/tutor/register-lanjutan");
-    }
+    await api("/auth/social/set-role", {
+      method: "POST",
+      body: { role: selectedRole.value },
+      token: onboardingToken.value,
+    });
+    router.replace(homePathFor(await startSession(onboardingToken.value)));
   } catch (e) {
-    console.error("Set role error:", e);
-    error.value =
-      e.response?.data?.message ||
-      e.response?.data?.error ||
-      "Gagal menyimpan role. Silakan coba lagi.";
+    error.value = e.message;
   } finally {
     submitting.value = false;
   }

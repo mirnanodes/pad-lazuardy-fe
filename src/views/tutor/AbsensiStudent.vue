@@ -4,7 +4,7 @@
       <NavbarTutor />
     </div>
 
-    <div class="lz-main-wrapper flex flex-col flex-1">
+    <div class="flex flex-col flex-1">
       <!-- Header Section -->
       <div class="bg-[#1D9E75] py-8 px-6">
         <div class="max-w-6xl mx-auto">
@@ -293,10 +293,10 @@
                   </button>
                 </div>
                 <p
-                  v-if="uploadedFile || currentSessionData.fileName"
+                  v-if="uploadedFile"
                   class="mt-2 text-sm text-gray-600"
                 >
-                  File: {{ uploadedFile?.name || currentSessionData.fileName }}
+                  File: {{ uploadedFile.name }}
                 </p>
               </div>
             </div>
@@ -324,8 +324,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { computed, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import {
   ArrowLeft,
   Calendar,
@@ -339,372 +339,169 @@ import {
   getStudentAttendance,
   saveSessionReport,
   sendMeetingLink,
-} from "@/services/tutorDashboardService";
+} from "@/services/tutorAccountService";
+import { notify } from "@/utils/dialog";
+import { validateProofFile } from "@/utils/file";
+import { formatDate, toDateKey } from "@/utils/format";
+import { addDays, startOfWeek } from "@/utils/week";
 
 const router = useRouter();
 const route = useRoute();
-const fileInput = ref(null);
 
-// Loading state
 const isLoading = ref(true);
 const isSendingLink = ref(false);
 const isDragging = ref(false);
 const isSaving = ref(false);
 
-// Student data
-const student = ref({
-  id: null,
-  name: "",
-  subject: "",
-  sessions: 0,
-  completedSessions: 0,
-  progress: 0,
-  photo: "",
-});
-
-// Student package ID (needed for saving)
+const student = ref({});
 const studentPackageId = ref(null);
+const meetingLinkData = ref({ scheduleId: null, link: "", isSent: false, courseMode: "" });
 
-// Meeting link data
-const meetingLinkData = ref({
-  scheduleId: null,
-  link: "",
-  isSent: false,
-  courseMode: "online",
-});
-
-// Session data - initialize with empty sessions
 const selectedSession = ref(1);
 const sessionData = ref([]);
-
-// Uploaded file
 const uploadedFile = ref(null);
+const currentSessionData = computed(() =>
+  sessionData.value.find((session) => session.id === selectedSession.value)
+);
 
-const currentSessionData = computed(() => {
-  return sessionData.value.find((s) => s.id === selectedSession.value);
-});
-
-// Calendar data
-const currentWeekStart = ref(new Date());
+const currentWeekStart = ref(startOfWeek(new Date()));
 const scheduleDates = ref([]);
-
 const currentWeekRange = computed(() => {
-  const start = new Date(currentWeekStart.value);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 6);
-
-  const formatDate = (date) => {
-    return `${date.getDate()}/${date.getMonth() + 1}`;
-  };
-
-  return `${formatDate(start)} - ${formatDate(end)}`;
+  const format = { day: "numeric", month: "short" };
+  const end = addDays(currentWeekStart.value, 6);
+  return `${formatDate(currentWeekStart.value, format)} - ${formatDate(end, format)}`;
 });
-
-const weekDays = computed(() => {
-  const days = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
-  const result = [];
-
-  for (let i = 0; i < 7; i++) {
-    const date = new Date(currentWeekStart.value);
-    date.setDate(date.getDate() + i);
-
-    // Check if this date has a scheduled session
-    const dateStr = date.toISOString().split("T")[0];
-    const hasSession = scheduleDates.value.some((sd) => {
-      const scheduleDate = new Date(sd.date).toISOString().split("T")[0];
-      return scheduleDate === dateStr;
-    });
-
-    result.push({
-      name: days[i],
+const weekDays = computed(() =>
+  Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(currentWeekStart.value, i);
+    const key = toDateKey(date);
+    return {
+      name: formatDate(date, { weekday: "long" }),
       date: date.getDate(),
-      hasSession: hasSession,
-    });
-  }
-
-  return result;
-});
-
-const previousWeek = () => {
-  const newDate = new Date(currentWeekStart.value);
-  newDate.setDate(newDate.getDate() - 7);
-  currentWeekStart.value = newDate;
+      hasSession: scheduleDates.value.some((schedule) => schedule.date?.startsWith(key)),
+    };
+  })
+);
+const shiftWeek = (days) => {
+  currentWeekStart.value = addDays(currentWeekStart.value, days);
 };
+const previousWeek = () => shiftWeek(-7);
+const nextWeek = () => shiftWeek(7);
 
-const nextWeek = () => {
-  const newDate = new Date(currentWeekStart.value);
-  newDate.setDate(newDate.getDate() + 7);
-  currentWeekStart.value = newDate;
-};
-
-const handleFileUpload = (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  processFile(file);
-};
-
-const handleFileDrop = (event) => {
-  isDragging.value = false;
-  const file = event.dataTransfer.files[0];
-  if (!file) return;
-  processFile(file);
-};
+const goBack = () => router.push("/tutor/dashboard");
 
 const processFile = (file) => {
-  if (!currentSessionData.value) {
-    alert("Pilih pertemuan terlebih dahulu");
+  if (!file) return;
+  const problem = validateProofFile(file);
+  if (problem) {
+    notify(problem, "warning");
     return;
   }
-
-  // Validate file type
-  const validTypes = [
-    "image/jpeg",
-    "image/jpg",
-    "image/png",
-    "application/pdf",
-  ];
-  if (!validTypes.includes(file.type)) {
-    alert("Format file tidak didukung. Gunakan JPG, PNG, atau PDF");
-    return;
-  }
-
-  // Validate file size (5MB)
-  if (file.size > 5 * 1024 * 1024) {
-    alert("Ukuran file maksimal 5MB");
-    return;
-  }
-
   uploadedFile.value = file;
-  currentSessionData.value.fileName = file.name;
+};
+const handleFileUpload = (event) => processFile(event.target.files[0]);
+const handleFileDrop = (event) => {
+  isDragging.value = false;
+  processFile(event.dataTransfer.files[0]);
 };
 
-// Watch selectedSession to reset uploaded file when switching sessions
 watch(selectedSession, () => {
   uploadedFile.value = null;
 });
 
-const saveAttendance = async () => {
-  if (!currentSessionData.value) {
-    alert("Pilih pertemuan terlebih dahulu");
-    return;
+const loadAttendanceData = async () => {
+  const data = await getStudentAttendance(route.query.id);
+  student.value = {
+    id: data.student.id,
+    name: data.student.name,
+    subject: data.student.subject,
+    photo: data.student.photo,
+    sessions: data.sessions.total,
+    completedSessions: data.sessions.completed,
+    progress: data.sessions.progress,
+  };
+  studentPackageId.value = data.student_package_id;
+  scheduleDates.value = data.schedule_dates || [];
+
+  const [nextSchedule] = scheduleDates.value;
+  if (nextSchedule) {
+    meetingLinkData.value = {
+      scheduleId: nextSchedule.schedule_id,
+      link: nextSchedule.meeting_link || "",
+      isSent: Boolean(nextSchedule.meeting_link_sent),
+      courseMode: nextSchedule.course_mode,
+    };
   }
 
+  sessionData.value = Array.from({ length: data.sessions.total }, (_, i) => {
+    const report = data.session_reports?.find((r) => r.session_number === i + 1);
+    return {
+      id: i + 1,
+      material: report?.material || "",
+      score: report?.score || "",
+      review: report?.review || "",
+      fileName: report?.document_url?.split("/").pop() || "",
+      documentUrl: report?.document_url || null,
+    };
+  });
+};
+
+const saveAttendance = async () => {
+  if (!currentSessionData.value) {
+    notify("Pilih pertemuan terlebih dahulu.", "warning");
+    return;
+  }
+  isSaving.value = true;
   try {
-    isSaving.value = true;
+    const { material, score, review } = currentSessionData.value;
+    const body = new FormData();
+    body.append("student_package_id", studentPackageId.value);
+    body.append("session_number", selectedSession.value);
+    body.append("material", material);
+    body.append("score", score);
+    body.append("review", review);
+    body.append("session_date", toDateKey(new Date()));
+    if (uploadedFile.value) body.append("document", uploadedFile.value);
 
-    const formData = new FormData();
-    formData.append("student_package_id", studentPackageId.value);
-    formData.append("session_number", selectedSession.value);
-    formData.append("material", currentSessionData.value.material || "");
-    formData.append("score", currentSessionData.value.score || "");
-    formData.append("review", currentSessionData.value.review || "");
-    formData.append("session_date", new Date().toISOString().split("T")[0]);
-
-    if (uploadedFile.value) {
-      formData.append("document", uploadedFile.value);
-    }
-
-    await saveSessionReport(formData);
-
-    // Reload data untuk update progress bar dan session data
+    await saveSessionReport(body);
     await loadAttendanceData();
-
-    // Reset uploaded file setelah reload
     uploadedFile.value = null;
-
-    // Show success message setelah data di-reload
-    alert(
-      "Data absensi berhasil disimpan! Progress: " +
-        student.value.progress +
-        "%"
-    );
+    notify("Data absensi berhasil disimpan!", "success");
   } catch (error) {
-    console.error("Error saving attendance:", error);
-    const errorMessage =
-      error?.response?.data?.message || "Gagal menyimpan data absensi";
-    alert(errorMessage);
+    notify(error.message, "error");
   } finally {
     isSaving.value = false;
   }
 };
 
-const loadAttendanceData = async () => {
-  const studentId = parseInt(route.query.id);
-  if (!studentId) {
-    alert("Student ID tidak valid");
-    router.push("/tutor/dashboard");
-    return;
-  }
-
-  try {
-    isLoading.value = true;
-    const response = await getStudentAttendance(studentId);
-
-    console.log("=== Attendance data response ===");
-    console.log("Full response:", response);
-    console.log("Sessions data:", response.sessions);
-    console.log("Total sessions:", response.sessions?.total);
-    console.log("Completed sessions:", response.sessions?.completed);
-    console.log("Remaining sessions:", response.sessions?.remaining);
-    console.log("Progress:", response.sessions?.progress);
-    console.log("Session reports:", response.session_reports);
-
-    // Set student info
-    student.value = {
-      id: response.student.id,
-      name: response.student.name,
-      subject: response.student.subject,
-      sessions: response.sessions.total,
-      completedSessions: response.sessions.completed,
-      progress: response.sessions.progress,
-      photo: response.student.photo,
-    };
-
-    console.log("Student state after update:", student.value);
-
-    studentPackageId.value = response.student_package_id;
-    scheduleDates.value = response.schedule_dates || [];
-
-    // Set meeting link data from first schedule (if available)
-    if (scheduleDates.value.length > 0) {
-      const firstSchedule = scheduleDates.value[0];
-      meetingLinkData.value = {
-        scheduleId: firstSchedule.schedule_id,
-        link: firstSchedule.meeting_link || "",
-        isSent: firstSchedule.meeting_link_sent || false,
-        courseMode: firstSchedule.course_mode || "online",
-      };
-    }
-
-    // Initialize session data based on total sessions
-    const totalSessions = response.sessions.total;
-    sessionData.value = [];
-
-    for (let i = 1; i <= totalSessions; i++) {
-      // Find existing report for this session
-      const existingReport = response.session_reports?.find(
-        (r) => r.session_number === i
-      );
-
-      sessionData.value.push({
-        id: i,
-        material: existingReport?.material || "",
-        score: existingReport?.score || "",
-        review: existingReport?.review || "",
-        fileName: existingReport?.document_url
-          ? existingReport.document_url.split("/").pop()
-          : "",
-        documentUrl: existingReport?.document_url || null,
-      });
-    }
-  } catch (error) {
-    console.error("Error loading attendance:", error);
-    alert("Gagal memuat data absensi");
-    router.push("/tutor/dashboard");
-  } finally {
-    isLoading.value = false;
-  }
-};
-
-const goBack = () => {
-  router.push("/tutor/dashboard");
-};
-
 const sendMeetingLinkToStudent = async () => {
-  if (!meetingLinkData.value.link) {
-    alert("Masukkan link meeting terlebih dahulu");
+  const { link, scheduleId } = meetingLinkData.value;
+  if (!/^https:\/\/\S+$/.test(link)) {
+    notify("Link tidak valid. Contoh: https://meet.google.com/abc-defg-hij", "warning");
     return;
   }
-
-  // Validate URL
+  isSendingLink.value = true;
   try {
-    new URL(meetingLinkData.value.link);
-  } catch {
-    alert(
-      "Link tidak valid. Masukkan URL yang benar (contoh: https://meet.google.com/xxx)"
-    );
-    return;
-  }
-
-  // Validate schedule ID
-  if (!meetingLinkData.value.scheduleId) {
-    alert(
-      "Schedule ID tidak ditemukan. Pastikan student memiliki jadwal aktif."
-    );
-    console.error("Meeting link data:", meetingLinkData.value);
-    return;
-  }
-
-  console.log("Sending meeting link:", {
-    studentId: student.value.id,
-    scheduleId: meetingLinkData.value.scheduleId,
-    link: meetingLinkData.value.link,
-  });
-
-  try {
-    isSendingLink.value = true;
-    const response = await sendMeetingLink(
-      student.value.id,
-      meetingLinkData.value.scheduleId,
-      meetingLinkData.value.link
-    );
-
-    console.log("Meeting link sent successfully:", response);
+    await sendMeetingLink(student.value.id, scheduleId, link);
     meetingLinkData.value.isSent = true;
-    alert("Link meeting berhasil dikirim ke student!");
+    notify("Link meeting berhasil dikirim ke siswa!", "success");
   } catch (error) {
-    console.error("Error sending meeting link:", error);
-
-    let errorMessage = "Gagal mengirim link meeting";
-
-    if (error && error.response && error.response.data) {
-      errorMessage = error.response.data.message || errorMessage;
-    } else if (error && error.message) {
-      errorMessage = error.message;
-    }
-
-    alert(`Gagal mengirim link meeting: ${errorMessage}`);
+    notify(error.message, "error");
   } finally {
     isSendingLink.value = false;
   }
 };
 
-onMounted(() => {
-  loadAttendanceData();
+onMounted(async () => {
+  try {
+    await loadAttendanceData();
+    isLoading.value = false;
+  } catch (error) {
+    await notify(error.message, "error");
+    goBack();
+  }
 });
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-@keyframes lz-content-shift {
-  0% { margin-left: 260px; }
-  100% { margin-left: 88px; }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
 </style>

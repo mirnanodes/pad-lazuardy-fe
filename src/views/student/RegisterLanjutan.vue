@@ -197,23 +197,19 @@
 <script setup>
 import { computed, ref, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { storeToRefs } from "pinia";
 import WilayahDropdown from "@/components/WilayahDropdown.vue";
 import LocationPermission from "@/components/LocationPermission.vue";
-import { updateStudentRole } from "@/services/authRegister";
+import { registerStudent } from "@/services/registerService";
 import { useRegisterStore } from "@/stores/registerStore";
-import { useModalStore } from "@/stores/modalStore"; // 1. Tambahkan import
-import { storeToRefs } from "pinia";
+import { MONTHS as months, YEARS as years, useBirthDate } from "@/composables/useBirthDate";
+import { confirmAction, notify } from "@/utils/dialog";
 
 const router = useRouter();
-const modal = useModalStore(); // 2. Inisialisasi modal
-const props = defineProps({ nextPath: { type: String, default: "/student/dashboard" } });
 
 const err = ref("");
 const loading = ref(false);
 const showLocationmodal = ref(true);
-const userLocation = ref(null);
-const LOC_KEY = "register:location";
-const LOC_PERMISSION_KEY = "register:loc-permission";
 
 const form = ref({
   asalSekolah: "",
@@ -223,134 +219,62 @@ const form = ref({
   nomorTeleponOrangtua: "",
 });
 
-const regStore = useRegisterStore();
-const { form: baseForm } = storeToRefs(regStore);
+const register = useRegisterStore();
+const { form: baseForm } = storeToRefs(register);
+const daysInmonth = useBirthDate(baseForm);
 
 onMounted(() => {
-  regStore.loadFromStorage();
-  const raw = localStorage.getItem(LOC_KEY);
-  if (raw) {
-    try {
-      userLocation.value = JSON.parse(raw);
-    } catch {}
-  }
+  register.loadFromStorage();
+  if (!baseForm.value.password) router.replace("/student/register");
 });
+watch(baseForm, () => register.saveToStorage(), { deep: true });
 
-watch(baseForm, () => regStore.saveToStorage(), { deep: true });
-
-const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-const currentYear = new Date().getFullYear();
-const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
-const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-
-const daysInmonth = computed(() => {
-  const b = Number(baseForm.value.tanggalLahir?.bulan || 0);
-  const t = Number(baseForm.value.tanggalLahir?.tahun || 0);
-  if (!b) return 31;
-  if ([1, 3, 5, 7, 8, 10, 12].includes(b)) return 31;
-  if ([4, 6, 9, 11].includes(b)) return 30;
-  return isLeap(t) ? 29 : 28;
-});
-
-watch(
-  () => [baseForm.value.tanggalLahir?.bulan, baseForm.value.tanggalLahir?.tahun],
-  () => {
-    const max = daysInmonth.value;
-    if (Number(baseForm.value.tanggalLahir.hari) > max) {
-      baseForm.value.tanggalLahir.hari = "";
-    }
-  },
-  { immediate: true }
-);
-
-async function handleGranted(loc) {
-  userLocation.value = loc;
-  baseForm.value.location = loc;
-  localStorage.setItem(LOC_KEY, JSON.stringify(loc));
+async function handleGranted(location) {
+  baseForm.value.location = location;
   showLocationmodal.value = false;
-
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${loc.lat}&lon=${loc.lng}`);
-    const data = await res.json();
-    if (data?.display_name && !baseForm.value.alamat) {
-      baseForm.value.alamat = data.display_name;
-    }
-  } catch {}
+    const { lat, lng } = location;
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
+    );
+    const { display_name: address } = await response.json();
+    if (address && !baseForm.value.alamat) baseForm.value.alamat = address;
+  } catch {
+    // Alamat tetap bisa diisi manual
+  }
 }
 
-function handleDenied() {
-  localStorage.setItem(LOC_PERMISSION_KEY, "denied");
+const handleDenied = () => {
   showLocationmodal.value = false;
-}
+};
 
-const verified = computed(() => {
-  const dataLanjutanValid = Object.values(form.value).every((v) => String(v ?? "").trim() !== "");
-  const baseValid = !!baseForm.value.namaLengkap && !!baseForm.value.nomorTelepon && !!baseForm.value.jenisKelamin && !!baseForm.value.agama && !!baseForm.value.tanggalLahir.hari && !!baseForm.value.tanggalLahir.bulan && !!baseForm.value.tanggalLahir.tahun;
-  return dataLanjutanValid && baseValid;
+const isComplete = computed(() => {
+  const { tanggalLahir, location, ...fields } = baseForm.value;
+  return [...Object.values(form.value), ...Object.values(fields), ...Object.values(tanggalLahir)].every(
+    (value) => String(value ?? "").trim() !== ""
+  );
 });
 
 const handleBack = async () => {
-  const confirmed = await modal.showConfirm(
-    "Batalkan Pendaftaran?", 
-    "Data yang sudah diisi akan dihapus jika kamu kembali sekarang.",
-    "warning"
-  );
-  if (confirmed) {
-    router.push("/student/register-otp");
+  if (await confirmAction("Anda akan kembali ke langkah sebelumnya.", "Batalkan Pendaftaran?")) {
+    router.push("/student/register");
   }
 };
 
 const handleSubmit = async () => {
-  if (!verified.value) {
+  if (!isComplete.value) {
     err.value = "Harap lengkapi semua data form (Data Pribadi, Sekolah, dan Alamat).";
     return;
   }
-
   loading.value = true;
   err.value = "";
-  
   try {
-    const dateOfBirth = `${baseForm.value.tanggalLahir.tahun}-${String(baseForm.value.tanggalLahir.bulan).padStart(2, "0")}-${String(baseForm.value.tanggalLahir.hari).padStart(2, "0")}`;
-
-    const payload = {
-      email: baseForm.value.email,
-      password: baseForm.value.password,
-      name: baseForm.value.namaLengkap,
-      gender: baseForm.value.jenisKelamin,
-      date_of_birth: dateOfBirth,
-      telephone_number: baseForm.value.nomorTelepon,
-      religion: baseForm.value.agama,
-      province: baseForm.value.provinsi || "",
-      regency: baseForm.value.kabupaten || "",
-      district: baseForm.value.kecamatan || "",
-      subdistrict: baseForm.value.kelurahan || "",
-      street: baseForm.value.alamat || "",
-      latitude: baseForm.value.location?.lat || -7.3297,
-      longitude: baseForm.value.location?.lng || 112.7814,
-      school: form.value.asalSekolah,
-      class_id: parseInt(form.value.kelas) || null,
-      curriculum_id: parseInt(form.value.kurikulum) || null, 
-      parent: form.value.namaOrangtua,
-      parent_telephone_number: form.value.nomorTeleponOrangtua,
-    };
-
-    const result = await updateStudentRole(payload);
-
-    if (result.token) {
-      localStorage.setItem("auth_token", result.token);
-      localStorage.setItem("auth_user", JSON.stringify(result.user || { email: baseForm.value.email }));
-    }
-
-    if (regStore.reset) regStore.reset();
-    localStorage.removeItem("register:email");
-    localStorage.removeItem("register:temp_token");
-    localStorage.removeItem("register:form");
-
-    await modal.showAlert("Sukses", "Registrasi berhasil! Selamat datang.", "success");
-    router.push(props.nextPath);
-  } catch (e) {
-    const msg = e?.response?.data?.message || e.message || "Gagal menyimpan data lanjutan.";
-    modal.showAlert("Gagal", msg, "error");
+    await registerStudent(baseForm.value, form.value);
+    register.reset();
+    await notify("Registrasi berhasil! Selamat datang.", "success");
+    router.push("/student/dashboard");
+  } catch (error) {
+    notify(error.message, "error");
   } finally {
     loading.value = false;
   }

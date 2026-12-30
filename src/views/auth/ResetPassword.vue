@@ -237,7 +237,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
-import axios from "axios";
+import { resetPassword } from "@/services/authService";
 
 const router = useRouter();
 
@@ -249,92 +249,45 @@ const loading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 
-const isFormValid = computed(() => {
-  return (
-    password.value.length >= 8 &&
-    confirmPassword.value.length >= 8 &&
-    password.value === confirmPassword.value
-  );
-});
-
-onMounted(() => {
-  // Check if reset token exists
-  const resetToken = localStorage.getItem("reset_token");
-  if (!resetToken) {
-    errorMessage.value =
-      "Token reset tidak ditemukan. Silakan ulangi proses reset password.";
-    setTimeout(() => {
-      router.push("/forgot-password");
-    }, 2000);
-  }
-});
+const isFormValid = computed(
+  () => password.value.length >= 8 && password.value === confirmPassword.value
+);
 
 const handleReset = async () => {
   errorMessage.value = "";
   successMessage.value = "";
 
-  // Validasi
-  if (password.value.length < 8) {
-    errorMessage.value = "Password minimal 8 karakter.";
-    return;
-  }
-
-  if (password.value !== confirmPassword.value) {
-    errorMessage.value = "Password dan konfirmasi password tidak sama.";
-    return;
-  }
-
-  const resetToken = localStorage.getItem("reset_token");
-  if (!resetToken) {
-    errorMessage.value = "Token reset tidak ditemukan. Silakan ulangi proses.";
+  if (!isFormValid.value) {
+    errorMessage.value =
+      password.value.length < 8
+        ? "Password minimal 8 karakter."
+        : "Password dan konfirmasi password tidak sama.";
     return;
   }
 
   loading.value = true;
-
   try {
-    const response = await axios.patch(
-      "http://localhost:8000/api/reset-password",
-      {
-        token: resetToken,
-        password: password.value,
-        password_confirmation: confirmPassword.value,
-      }
+    await resetPassword({
+      token: sessionStorage.getItem("reset:token"),
+      password: password.value,
+      passwordConfirmation: confirmPassword.value,
+    });
+    ["reset:token", "reset:temp_token", "reset:email"].forEach((key) =>
+      sessionStorage.removeItem(key)
     );
-
-    console.log("Reset password response:", response.data);
-
     successMessage.value =
       "Password berhasil direset! Anda akan diarahkan ke halaman login.";
-
-    // Clear localStorage
-    localStorage.removeItem("reset_token");
-    localStorage.removeItem("reset_temp_token");
-    localStorage.removeItem("reset_email");
-
-    // Redirect ke login setelah 2 detik
-    setTimeout(() => {
-      router.push("/login");
-    }, 2000);
+    setTimeout(() => router.push("/login"), 1500);
   } catch (error) {
-    console.error("Error resetting password:", error);
-
-    if (error.response?.data?.message) {
-      errorMessage.value = error.response.data.message;
-    } else if (error.response?.status === 400) {
-      errorMessage.value =
-        "Token tidak valid atau sudah kadaluarsa. Silakan ulangi proses reset password.";
-    } else if (error.response?.data?.errors) {
-      // Laravel validation errors
-      const errors = Object.values(error.response.data.errors).flat();
-      errorMessage.value = errors.join(", ");
-    } else {
-      errorMessage.value = "Gagal mereset password. Silakan coba lagi.";
-    }
+    errorMessage.value = error.message;
   } finally {
     loading.value = false;
   }
 };
+
+onMounted(() => {
+  if (!sessionStorage.getItem("reset:token")) router.replace("/forgot-password");
+});
 </script>
 
 <style scoped>

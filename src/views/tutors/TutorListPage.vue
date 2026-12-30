@@ -29,43 +29,35 @@
               <Search class="w-6 h-6 text-[#9ba3ab]" />
             </div>
             <input
-              v-model="searchQuery"
+              v-model="filter.search"
               type="text"
               placeholder="Ketik nama tutor yang kamu cari..."
               class="w-full pl-12 pr-4 py-4 bg-[#F4F7FB] border-2 border-transparent rounded-xl text-base font-bold text-[#1a2332] placeholder-[#9ba3ab] focus:bg-white focus:border-[#1D9E75] focus:ring-4 focus:ring-[#1D9E75]/10 outline-none transition-all"
             />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
               <label class="form-label">Mata Pelajaran</label>
-              <select v-model="selectedSubject" class="form-input cursor-pointer">
+              <select v-model="filter.subject" class="form-input cursor-pointer">
                 <option value="">Semua Pelajaran</option>
                 <option v-for="subject in subjects" :key="subject">{{ subject }}</option>
               </select>
             </div>
             <div>
               <label class="form-label">Jenjang</label>
-              <select v-model="selectedLevel" class="form-input cursor-pointer">
+              <select v-model="filter.level" class="form-input cursor-pointer">
                 <option value="">Semua Jenjang</option>
                 <option v-for="level in levels" :key="level">{{ level }}</option>
               </select>
             </div>
             <div>
               <label class="form-label">Metode Belajar</label>
-              <select v-model="selectedMode" class="form-input cursor-pointer">
+              <select v-model="filter.mode" class="form-input cursor-pointer">
                 <option value="">Semua Metode</option>
-                <option>Online</option>
-                <option>Offline</option>
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
               </select>
-            </div>
-            <div class="flex items-end">
-              <button
-                @click="applyFilter"
-                class="w-full h-[52px] bg-[#0C447C] text-white rounded-xl font-bold text-sm hover:bg-[#042C53] transition-colors shadow-md shadow-[#0C447C]/20 uppercase tracking-wider"
-              >
-                Terapkan
-              </button>
             </div>
           </div>
         </div>
@@ -132,15 +124,14 @@
                       
                       <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
                         <span
-                          v-for="mode in tutor.teachingMode"
-                          :key="mode"
+                          v-if="tutor.mode"
                           class="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider"
-                          :class="mode === 'online' ? 'bg-[#E1F5EE] text-[#0F6E56]' : 'bg-[#FAEEDA] text-[#412402]'"
+                          :class="tutor.mode === 'online' ? 'bg-[#E1F5EE] text-[#0F6E56]' : 'bg-[#FAEEDA] text-[#412402]'"
                         >
-                          {{ mode }}
+                          {{ tutor.mode }}
                         </span>
-                        <span class="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-[#E6F1FB] text-[#185FA5]">
-                          {{ tutor.level }}
+                        <span v-for="level in tutor.levels" :key="level" class="px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider bg-[#E6F1FB] text-[#185FA5]">
+                          {{ level }}
                         </span>
                         <span class="text-xs font-medium text-[#9ba3ab] ml-1 md:ml-2">
                           ({{ tutor.reviews }} ulasan)
@@ -151,11 +142,7 @@
                     <div class="text-center md:text-right mt-2 md:mt-0 bg-[#F4F7FB] md:bg-transparent p-4 md:p-0 rounded-xl w-full md:w-auto">
                       <p class="text-[11px] font-bold text-[#5a6370] uppercase tracking-wider mb-1">Mulai Dari</p>
                       <p class="text-2xl font-black text-[#1D9E75] font-heading flex items-center justify-center md:justify-end">
-                        {{ formatPrice(tutor.price) }}<span class="text-sm font-bold text-[#9ba3ab] ml-1">/jam</span>
-                      </p>
-                      <p class="text-xs font-bold text-[#185FA5] mt-1 flex items-center justify-center md:justify-end gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-[#1D9E75] animate-pulse"></span>
-                        Tersedia Sekarang
+                        {{ formatPrice(tutor.price) }}<span class="text-sm font-bold text-[#9ba3ab] ml-1">/sesi</span>
                       </p>
                     </div>
                   </div>
@@ -171,17 +158,6 @@
                     >
                       Lihat Detail
                     </button>
-                    <a
-                      :href="waLink(tutor.whatsapp)"
-                      target="_blank"
-                      rel="noopener"
-                      class="w-full sm:w-auto flex justify-center items-center gap-2 bg-[#1D9E75] text-white px-8 py-3 rounded-xl text-sm font-bold hover:bg-[#0F6E56] transition-colors shadow-md shadow-[#1D9E75]/20 uppercase tracking-wider"
-                    >
-                      <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.405-.883-.733-1.48-1.638-1.653-1.935-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 00-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
-                      </svg>
-                      Tanya Tutor
-                    </a>
                   </div>
                 </div>
               </div>
@@ -196,162 +172,47 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { Search } from "lucide-vue-next";
 import Navbar from "@/components/layout/navbar.vue";
 import FooterStudent from "@/components/layout/footer.vue";
-import { getPublicTutors } from "@/services/tutorService";
+import { getTutors } from "@/services/tutorService";
+import { filterTutors } from "@/utils/tutorFilter";
+import { formatRupiah as formatPrice } from "@/utils/format";
 
 const router = useRouter();
 
-const subjects = ref([]);
 const levels = ["SD", "SMP", "SMA"];
-
-const searchQuery = ref("");
-const selectedSubject = ref("");
-const selectedLevel = ref("");
-const selectedMode = ref("");
-
 const tutors = ref([]);
+const filter = reactive({ search: "", subject: "", level: "", mode: "" });
 const isLoading = ref(false);
-const error = ref(null);
+const error = ref("");
+
+const subjects = computed(() =>
+  [...new Set(tutors.value.flatMap((tutor) => tutor.subjects))].sort()
+);
+const filteredTutors = computed(() => filterTutors(tutors.value, filter));
 
 async function loadTutors() {
+  isLoading.value = true;
+  error.value = "";
   try {
-    isLoading.value = true;
-    error.value = null;
-
-    const params = {};
-    if (searchQuery.value.trim()) params.search = searchQuery.value.trim();
-    if (selectedSubject.value) params.subject = selectedSubject.value;
-    if (selectedLevel.value) params.level = selectedLevel.value;
-    if (selectedMode.value) params.mode = selectedMode.value.toLowerCase();
-
-    const response = await getPublicTutors(params);
-    let tutorData = response.data && Array.isArray(response.data) ? response.data : [];
-
-    if (tutorData.length > 0) {
-      tutors.value = tutorData.map((tutor) => {
-        const tutorSubjects = tutor.subjects || [];
-        const subjectNames = tutorSubjects.map((s) => s.name).join(", ");
-        const displaySubject = subjectNames || tutor.keahlian || "-";
-
-        const classNames = [...new Set(tutorSubjects.map((s) => s.class?.name).filter(Boolean))];
-        const level = classNames.length > 0 ? classNames.join(", ") : tutor.market_siswa ? tutor.market_siswa.toUpperCase() : "-";
-
-        const courseMode = tutor.teaching_method?.course_mode || "both";
-        const teachingMode = [];
-        if (courseMode === "online" || courseMode === "both") teachingMode.push("online");
-        if (courseMode === "offline" || courseMode === "both") teachingMode.push("offline");
-
-        let photo = tutor.profile_photo_url;
-        if (!photo) {
-          photo = `https://ui-avatars.com/api/?name=${encodeURIComponent(tutor.name || "User")}&background=0C447C&color=fff`;
-        }
-
-        const whatsapp = tutor.telephone_number || "";
-        const bio = tutor.tutor_info?.description || tutor.tutor_info?.pengalaman || tutor.teaching_method?.description || "-";
-
-        return {
-          id: tutor.user_id,
-          name: tutor.name || "N/A",
-          subject: displaySubject,
-          level: level,
-          rating: tutor.rating?.average || 0,
-          reviews: tutor.rating?.count || 0,
-          photo: photo,
-          whatsapp: whatsapp,
-          bio: bio,
-          teachingMode: teachingMode,
-          price: tutor.tutor_info?.price || 0,
-        };
-      });
-
-      const uniqueSubjects = new Set();
-      tutorData.forEach((tutor) => {
-        if (tutor.subjects && Array.isArray(tutor.subjects)) {
-          tutor.subjects.forEach((s) => { if (s.name) uniqueSubjects.add(s.name); });
-        }
-        if (tutor.keahlian) uniqueSubjects.add(tutor.keahlian);
-      });
-      subjects.value = Array.from(uniqueSubjects).sort();
-
-    } else {
-      tutors.value = [];
-    }
+    tutors.value = await getTutors();
   } catch (err) {
-    let errorMsg = "Gagal memuat data tutor";
-    if (err.response?.status === 500) errorMsg = "Terjadi kesalahan server. Silakan coba lagi nanti.";
-    else if (err.response?.data?.message) errorMsg = err.response.data.message;
-    error.value = errorMsg;
-    tutors.value = [];
+    error.value = err.message;
   } finally {
     isLoading.value = false;
   }
 }
 
-let searchTimeout = null;
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout);
-  searchTimeout = setTimeout(() => {
-    loadTutors();
-  }, 500);
-});
+const goToDetail = (tutor) =>
+  router.push({ path: "/tutors/tutor-detail", query: { id: tutor.id } });
 
-const applyFilter = () => { loadTutors(); };
-
-const filteredTutors = computed(() => {
-  if (!tutors.value) return [];
-  return tutors.value;
-});
-
-const formatPrice = (price) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(price || 0);
-};
-
-const waLink = (number) => {
-  const n = (number || "").replace(/[^\d+]/g, "");
-  const msisdn = n.startsWith("+") ? n.slice(1) : n;
-  return `https://wa.me/${msisdn}`;
-};
-
-const goToDetail = (tutor) => {
-  router.push({
-    path: "/tutors/tutor-detail",
-    query: {
-      id: tutor.id,
-      name: tutor.name,
-      subject: tutor.subject,
-      rating: tutor.rating,
-      totalReviews: tutor.reviews,
-      photo: tutor.photo,
-      whatsapp: tutor.whatsapp,
-      bio: tutor.bio,
-      price: tutor.price,
-      courseMode: tutor.teachingMode.join(","),
-      level: tutor.level,
-    },
-  });
-};
-
-onMounted(() => { loadTutors(); });
+onMounted(loadTutors);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;600;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
 /* ── ANIMASI SHIFT WRAPPER ── */
 @keyframes lz-content-shift {
   0% {
@@ -360,18 +221,6 @@ onMounted(() => { loadTutors(); });
   }
   100% {
     margin-left: 0;
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
   }
 }
 

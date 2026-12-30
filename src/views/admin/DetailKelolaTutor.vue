@@ -21,12 +21,7 @@
           <!-- Header with Profile -->
           <div class="card-header">
             <img
-              :src="
-                tutor.photo ||
-                `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                  tutor.name || 'User'
-                )}&background=41a6c2&color=fff&size=128&bold=true`
-              "
+              :src="tutor.photo"
               :alt="tutor.name"
               class="header-photo"
               @error="handleImageError"
@@ -43,11 +38,11 @@
                 <div class="info-row">
                   <div class="info-item">
                     <span class="info-label">Nama Lengkap</span>
-                    <span class="info-value">{{ tutor.fullName }}</span>
+                    <span class="info-value">{{ tutor.name }}</span>
                   </div>
                   <div class="info-item">
-                    <span class="info-label">Tanggal Lahir</span>
-                    <span class="info-value">{{ tutor.birthDate }}</span>
+                    <span class="info-label">Bank</span>
+                    <span class="info-value">{{ tutor.bank || "-" }}</span>
                   </div>
                 </div>
                 <div class="info-row">
@@ -57,39 +52,35 @@
                   </div>
                   <div class="info-item">
                     <span class="info-label">Mata Pelajaran</span>
-                    <span class="info-value">{{ tutor.subject }}</span>
+                    <span class="info-value">{{ tutor.subjects.join(", ") || "-" }}</span>
                   </div>
                 </div>
                 <div class="info-row">
                   <div class="info-item">
                     <span class="info-label">No. Telepon</span>
-                    <span class="info-value">{{ tutor.phone }}</span>
+                    <span class="info-value">{{ tutor.phone || "-" }}</span>
                   </div>
                   <div class="info-item">
-                    <span class="info-label"></span>
-                    <span class="info-value"></span>
+                    <span class="info-label">No. Rekening</span>
+                    <span class="info-value">{{ tutor.rekening || "-" }}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Detail Pembelajaran Card -->
+            <!-- Gaji Card -->
             <div class="info-card">
-              <h2 class="card-title">Detail Pembelajaran</h2>
+              <h2 class="card-title">Gaji</h2>
               <div class="info-grid">
                 <div class="info-item">
-                  <span class="info-label">Pendapatan Bulan Ini</span>
+                  <span class="info-label">Belum Dibayar</span>
                   <span class="info-value highlight"
-                    >{{ formatCurrency(tutor.monthlyEarnings) }} /
-                    {{ formatCurrency(tutor.totalEarnings) }}</span
-                  >
+                    >{{ formatCurrency(tutor.salary) }}</span>
                 </div>
                 <div class="info-item">
-                  <span class="info-label">Pertemuan Bulan Ini</span>
+                  <span class="info-label">Total Sudah Dibayar</span>
                   <span class="info-value highlight"
-                    >{{ tutor.completedMeetings }} /
-                    {{ tutor.totalMeetings }}</span
-                  >
+                    >{{ formatCurrency(salaryHistory.totalPaid) }}</span>
                 </div>
               </div>
               <div class="button-group">
@@ -97,79 +88,15 @@
                   <History :size="20" />
                   Riwayat Penerimaan Gaji
                 </button>
-                <button @click="showInvoiceModal = true" class="btn-primary">
+                <button
+                  @click="showInvoiceModal = true"
+                  :disabled="!(tutor.salary > 0)"
+                  class="btn-primary disabled:opacity-50"
+                >
                   <FileText :size="20" />
                   Masukkan Invoice Gaji
                 </button>
               </div>
-            </div>
-          </div>
-
-          <!-- Pembayaran Siswa Section -->
-          <div class="students-section">
-            <h2 class="section-title">Pembayaran Siswa</h2>
-            <div
-              v-if="tutor.students && tutor.students.length > 0"
-              class="students-list"
-            >
-              <div
-                v-for="student in tutor.students"
-                :key="student.id"
-                class="student-row"
-              >
-                <div class="student-left">
-                  <img
-                    :src="
-                      student.photo ||
-                      `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                        student.name || 'User'
-                      )}&background=41a6c2&color=fff&size=128&bold=true`
-                    "
-                    :alt="student.name"
-                    class="student-photo"
-                    @error="handleImageError"
-                  />
-                  <div class="student-name-section">
-                    <h3 class="student-name">{{ student.name }}</h3>
-                    <p class="student-subject">{{ student.subject }}</p>
-                    <div class="student-progress">
-                      <span class="progress-text"
-                        >{{ student.completedMeetings }} /
-                        {{ student.totalMeetings }} Pertemuan</span
-                      >
-                      <div class="progress-bar">
-                        <div
-                          class="progress-fill"
-                          :style="{
-                            width:
-                              (student.completedMeetings /
-                                student.totalMeetings) *
-                                100 +
-                              '%',
-                          }"
-                        ></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="student-right">
-                  <span
-                    :class="[
-                      'status-badge',
-                      student.status.toLowerCase().replace(' ', '-'),
-                    ]"
-                  >
-                    {{ student.status }}
-                  </span>
-                  <span class="student-earnings"
-                    >{{ formatCurrency(student.earnings) }} /
-                    {{ formatCurrency(student.totalEarnings) }}</span
-                  >
-                </div>
-              </div>
-            </div>
-            <div v-else class="empty-state">
-              <p>Belum ada data pembayaran siswa</p>
             </div>
           </div>
         </div>
@@ -181,15 +108,22 @@
       <div class="modal-content" @click.stop>
         <h2 class="modal-title">History Pengiriman Gaji</h2>
 
-        <div class="history-list">
+        <p v-if="!salaryHistory.items.length">Belum ada riwayat pembayaran.</p>
+        <div v-else class="history-list">
           <div
-            v-for="(history, index) in salaryHistory"
-            :key="index"
+            v-for="history in salaryHistory.items"
+            :key="history.id"
             class="history-item"
           >
-            <p class="history-date">Invoice {{ history.date }}</p>
-            <a :href="history.link" target="_blank" class="history-link">
-              {{ history.link }}
+            <p class="history-date">{{ history.date }} • {{ formatCurrency(history.amount) }}</p>
+            <a
+              v-if="history.link"
+              :href="history.link"
+              target="_blank"
+              rel="noopener"
+              class="history-link"
+            >
+              Lihat invoice
             </a>
           </div>
         </div>
@@ -207,13 +141,22 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Nominal Gaji</label>
-          <input
-            type="text"
-            v-model="invoice.amount"
-            placeholder="Rp. 150.000"
-            class="form-input"
-          />
+          <p class="form-label">Nominal Gaji: {{ formatCurrency(tutor.salary) }}</p>
+          <span class="file-hint">Seluruh gaji yang belum dibayar akan ditandai lunas.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="payment-method" class="form-label">Metode Pembayaran</label>
+          <select id="payment-method" v-model="invoice.paymentMethod" class="form-input">
+            <option v-for="(label, value) in PAYMENT_METHODS" :key="value" :value="value">
+              {{ label }}
+            </option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="payment-note" class="form-label">Catatan (opsional)</label>
+          <input id="payment-note" v-model.trim="invoice.note" type="text" class="form-input" />
         </div>
 
         <div class="form-group">
@@ -228,15 +171,15 @@
             />
             <div class="file-upload-area" @click="$refs.fileInput.click()">
               <FileText :size="32" class="upload-icon" />
-              <p v-if="!invoice.fileName">Masukkan File Anda</p>
-              <p v-else class="file-name">{{ invoice.fileName }}</p>
+              <p v-if="!invoice.file">Masukkan File Anda</p>
+              <p v-else class="file-name">{{ invoice.file.name }}</p>
               <span class="file-hint">PDF / File Images</span>
             </div>
           </div>
         </div>
 
-        <button @click="submitInvoice" class="btn-submit">
-          Simpan Invoice
+        <button @click="submitInvoice" :disabled="isPaying" class="btn-submit">
+          {{ isPaying ? "Menyimpan..." : "Simpan Invoice" }}
         </button>
       </div>
     </div>
@@ -244,201 +187,85 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
-import { useRouter, useRoute } from "vue-router";
-import NavbarAdmin from "@/components/layout/navbar-admin.vue";
+import { onMounted, reactive, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ArrowLeft, History, FileText } from "lucide-vue-next";
-import {
-  getTutorDetail,
-  getTutorSalaryHistory,
-  submitSalaryInvoice,
-} from "@/services/adminDashboardService";
+import NavbarAdmin from "@/components/layout/navbar-admin.vue";
+import { getSalaryHistory, getTutorWithSalary, paySalary } from "@/services/adminService";
+import { notify } from "@/utils/dialog";
+import { validateProofFile } from "@/utils/file";
+import { avatarUrl, formatRupiah as formatCurrency } from "@/utils/format";
 
 const router = useRouter();
-const route = useRoute();
+const tutorId = useRoute().params.id;
 
-const loading = ref(false);
+const loading = ref(true);
+const isPaying = ref(false);
 const showHistoryModal = ref(false);
 const showInvoiceModal = ref(false);
-const tutor = ref({
-  name: "",
-  fullName: "",
-  photo: null,
-  email: "",
-  birthDate: "",
-  phone: "",
-  subject: "",
-  monthlyEarnings: 0,
-  totalEarnings: 0,
-  completedMeetings: 0,
-  totalMeetings: 0,
-  students: [],
-});
-const salaryHistory = ref([]);
-const invoice = ref({
-  amount: "",
-  file: null,
-  fileName: "",
-});
-const fileInput = ref(null);
+const tutor = ref(null);
+const salaryHistory = ref({ totalPaid: 0, items: [] });
 
-// Load tutor detail on mount
-onMounted(async () => {
-  const tutorId = route.params.id;
-  if (tutorId) {
-    await loadTutorDetail(tutorId);
-    await loadSalaryHistory(tutorId);
-  }
-});
+const PAYMENT_METHODS = { transfer: "Transfer Bank", "e-wallet": "E-Wallet", check: "Cek" };
+const emptyInvoice = () => ({ file: null, paymentMethod: "transfer", note: "" });
+const invoice = reactive(emptyInvoice());
 
-// Load tutor detail from database
-const loadTutorDetail = async (tutorId) => {
-  loading.value = true;
-  try {
-    const data = await getTutorDetail(tutorId);
-    console.log("Tutor detail loaded:", data);
-
-    // Map backend data to component structure
-    tutor.value = {
-      id: data.id,
-      name: data.name,
-      fullName: data.fullName || data.name,
-      photo: data.photo,
-      email: data.email,
-      birthDate: formatDate(data.birthDate) || "N/A",
-      phone: data.phone || "N/A",
-      subject: data.subject || "N/A",
-      monthlyEarnings: data.monthlyEarnings || 0,
-      totalEarnings: data.totalEarnings || 0,
-      completedMeetings: data.completedMeetings || 0,
-      totalMeetings: data.totalMeetings || 0,
-      students: data.students || [],
-    };
-  } catch (error) {
-    console.error("Error loading tutor detail:", error);
-    alert("Gagal memuat data tutor");
-  } finally {
-    loading.value = false;
-  }
+const loadData = async () => {
+  [tutor.value, salaryHistory.value] = await Promise.all([
+    getTutorWithSalary(tutorId),
+    getSalaryHistory(tutorId),
+  ]);
 };
 
-// Load salary history
-const loadSalaryHistory = async (tutorId) => {
-  try {
-    const data = await getTutorSalaryHistory(tutorId);
-    salaryHistory.value = data.map((item) => ({
-      id: item.id,
-      date: item.date,
-      link: item.link,
-      amount: item.amount,
-      notes: item.notes,
-    }));
-  } catch (error) {
-    console.error("Error loading salary history:", error);
-    salaryHistory.value = [];
-  }
-};
-
-// Format currency
-const formatCurrency = (amount) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-  }).format(amount);
-};
-
-// Format date from ISO to Indonesian format
-const formatDate = (dateString) => {
-  if (!dateString || dateString === "N/A") return "N/A";
-
-  try {
-    const date = new Date(dateString);
-
-    // Check if date is valid
-    if (isNaN(date.getTime())) return "N/A";
-
-    return new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(date);
-  } catch (error) {
-    console.error("Error formatting date:", error);
-    return "N/A";
-  }
-};
-
-// Handle file upload
-const handleFileUpload = (event) => {
-  const file = event.target.files[0];
-  if (file) {
-    invoice.value.file = file;
-    invoice.value.fileName = file.name;
-  }
-};
-
-// Submit invoice
-const submitInvoice = async () => {
-  if (!invoice.value.amount || !invoice.value.file) {
-    alert("Harap lengkapi semua field");
-    return;
-  }
-
-  // Remove non-numeric characters from amount
-  const numericAmount = invoice.value.amount.replace(/[^0-9]/g, "");
-
-  if (!numericAmount || parseInt(numericAmount) <= 0) {
-    alert("Nominal gaji harus valid");
-    return;
-  }
-
-  try {
-    await submitSalaryInvoice({
-      tutor_id: tutor.value.id,
-      amount: parseInt(numericAmount),
-      paid_at: new Date().toISOString().split("T")[0], // YYYY-MM-DD format
-      file: invoice.value.file,
-      notes: `Pembayaran gaji bulan ${new Date().toLocaleString("id-ID", {
-        month: "long",
-        year: "numeric",
-      })}`,
-    });
-
-    alert("Invoice berhasil disimpan!");
-    closeInvoice();
-    // Reload salary history
-    await loadSalaryHistory(tutor.value.id);
-  } catch (error) {
-    console.error("Error submitting invoice:", error);
-    const errorMessage =
-      error?.response?.data?.message || "Gagal menyimpan invoice";
-    alert(errorMessage);
-  }
-};
-
-// Modal handlers
 const closeHistory = () => {
   showHistoryModal.value = false;
 };
-
 const closeInvoice = () => {
   showInvoiceModal.value = false;
-  invoice.value = { amount: "", file: null, fileName: "" };
+  Object.assign(invoice, emptyInvoice());
+};
+const goBack = () => router.push("/admin/kelola-tutor");
+
+const handleFileUpload = (event) => {
+  const [file] = event.target.files;
+  if (!file) return;
+  const problem = validateProofFile(file);
+  if (problem) notify(problem, "warning");
+  else invoice.file = file;
 };
 
-// Navigation
-const goBack = () => {
-  router.push("/admin/kelola-tutor");
+const submitInvoice = async () => {
+  if (!invoice.file) {
+    notify("Unggah bukti pembayaran terlebih dahulu.", "warning");
+    return;
+  }
+  isPaying.value = true;
+  try {
+    await paySalary(tutorId, invoice);
+    closeInvoice();
+    notify("Pembayaran gaji berhasil dicatat!", "success");
+    await loadData();
+  } catch (error) {
+    notify(error.message, "error");
+  } finally {
+    isPaying.value = false;
+  }
 };
 
-// Handle image error - show avatar with initials
 const handleImageError = (event) => {
-  const name = event.target.alt || "User";
-  event.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    name
-  )}&background=41a6c2&color=fff&size=128&bold=true`;
+  event.target.onerror = null;
+  event.target.src = avatarUrl(event.target.alt);
 };
+
+onMounted(async () => {
+  try {
+    await loadData();
+    loading.value = false;
+  } catch (error) {
+    await notify(error.message, "error");
+    goBack();
+  }
+});
 </script>
 
 <style scoped>

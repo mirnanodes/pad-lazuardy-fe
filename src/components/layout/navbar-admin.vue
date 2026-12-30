@@ -30,7 +30,7 @@
         <!-- Right: Logout Button -->
         <button
           @click="handleLogout"
-          class="px-4 py-2 bg-[#dc2626] hover:bg-[] text-white rounded-lg font-medium transition text-sm shadow-md hover:shadow-lg"
+          class="px-4 py-2 bg-[#dc2626] hover:bg-[#b91c1c] text-white rounded-lg font-medium transition text-sm shadow-md hover:shadow-lg"
         >
           Keluar
         </button>
@@ -45,44 +45,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from "vue";
-import { useRouter, useRoute } from "vue-router";
-// import { getMe } from "@/services/authService";
+import { useRouter } from "vue-router";
+import { useScrolled } from "@/composables/useScrolled";
+import { logout } from "@/services/authService";
+import { confirmAction } from "@/utils/dialog";
 
 const router = useRouter();
-const route = useRoute();
-
-// Scroll state
-const isScrolled = ref(false);
-
+const isScrolled = useScrolled();
 const navHeight = "75px";
 
-// Scroll handler
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 20;
-};
-
-// Logout handler
-const handleLogout = () => {
-  if (confirm("Apakah Anda yakin ingin keluar?")) {
-    // Clear session data
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("auth_user");
-    sessionStorage.clear();
-
-    // Redirect to login
+const handleLogout = async () => {
+  if (await confirmAction("Apakah Anda yakin ingin keluar?", "Keluar")) {
+    await logout();
     router.push("/login");
   }
 };
-
-// Lifecycle
-onMounted(() => {
-  window.addEventListener("scroll", handleScroll);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("scroll", handleScroll);
-});
 </script>
 
 <style scoped>

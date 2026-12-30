@@ -23,13 +23,18 @@
           <p class="mt-5 text-xs font-bold text-[#5a6370] uppercase tracking-widest">Memuat Profil...</p>
         </div>
 
+        <div v-else-if="errorMessage" class="flex flex-col items-center py-24 bg-white rounded-2xl border border-black/5 shadow-sm text-center">
+          <p class="text-sm font-medium text-[#5a6370] mb-5">{{ errorMessage }}</p>
+          <button @click="loadProfile" class="px-6 py-2.5 bg-[#0C447C] text-white text-sm font-bold rounded-xl">Coba Lagi</button>
+        </div>
+
         <div v-else class="space-y-6">
           <div class="bg-[#0C447C] rounded-2xl p-8 md:p-10 flex flex-col md:flex-row items-center md:items-center gap-6 md:gap-8 relative overflow-hidden shadow-sm">
             <div class="absolute right-[-20px] bottom-[-40px] w-40 h-40 bg-[#1D9E75]/20 rounded-full blur-2xl"></div>
             <div class="absolute top-[-20px] left-[30%] w-24 h-24 bg-white/5 rounded-full blur-xl"></div>
             
             <img
-              :src="student.photoUrl || 'https://picsum.photos/200/300'"
+              :src="student.photoUrl"
               class="w-24 h-24 md:w-28 md:h-28 rounded-full border-[3px] border-white/20 object-cover relative z-10 shadow-lg bg-slate-200"
               alt="Profile Photo"
             />
@@ -186,239 +191,76 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ArrowLeft } from "lucide-vue-next";
 import Navbar from "@/components/layout/navbar.vue";
-import { getMe, logout as apiLogout } from "@/services/authService.js";
+import { logout as endSession } from "@/services/authService";
+import { getStudentProfile } from "@/services/studentService";
+import {
+  capitalize,
+  formatClass,
+  formatDate,
+  formatGender,
+  mapEmbedUrl as buildMapUrl,
+  photoUrl,
+} from "@/utils/format";
 
 const router = useRouter();
 
-const isLoading = ref(false);
+const isLoading = ref(true);
 const errorMessage = ref("");
+const student = ref({ alamat: {}, sekolah: {}, orangtua: {} });
 
-const student = ref({
-  photoUrl: "",
-  namaLengkap: "",
-  email: "",
-  jenisKelamin: "",
-  tanggalLahir: "",
-  phone: "",
-  agama: "",
-  alamat: {
-    provinsi: "",
-    kota: "",
-    kecamatan: "",
-    desa: "",
-    detail: "",
-  },
-  latitude: null,
-  longitude: null,
-  sekolah: {
-    asalSekolah: "",
-    kelas: "",
-  },
-  orangtua: {
-    nama: "",
-    telepon: "",
-  },
-  progress: 0,
-});
-
-// Computed untuk map embed URL
 const mapEmbedUrl = computed(() => {
-  try {
-    if (student.value.latitude && student.value.longitude) {
-      const lat = parseFloat(student.value.latitude);
-      const lng = parseFloat(student.value.longitude);
-
-      // Validasi koordinat
-      if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-        return `https://www.google.com/maps?q=${lat},${lng}&hl=id&z=15&output=embed`;
-      }
-    }
-
-    // Fallback ke alamat jika ada
-    if (student.value.alamat?.detail && student.value.alamat?.kota) {
-      const address = encodeURIComponent(
-        `${student.value.alamat.detail}, ${student.value.alamat.kota}, ${student.value.alamat.provinsi}`
-      );
-      return `https://www.google.com/maps?q=${address}&hl=id&z=13&output=embed`;
-    }
-
-    return null; // Tidak ada maps untuk ditampilkan
-  } catch (error) {
-    console.error("Map URL error:", error);
-    return null;
-  }
+  const { latitude, longitude, alamat } = student.value;
+  const address = [alamat.detail, alamat.kota, alamat.provinsi].filter(Boolean).join(", ");
+  return buildMapUrl({ latitude, longitude, address });
 });
 
-// Ambil data profile dari backend
 const loadProfile = async () => {
+  isLoading.value = true;
+  errorMessage.value = "";
   try {
-    isLoading.value = true;
-    errorMessage.value = "";
-
-    const token = localStorage.getItem("auth_token");
-    const response = await fetch("http://localhost:8000/api/student/profile", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error("Gagal memuat profil");
-    }
-
-    const res = await response.json();
-    const user = res;
-
-    // Mapping gender dari backend (male/female/pria/wanita) ke display
-    const genderDisplay = {
-      male: "Laki-laki",
-      female: "Perempuan",
-      pria: "Laki-laki",
-      wanita: "Perempuan",
-    };
-
-    const religionDisplay = (religion) => {
-      if (!religion) return "";
-      return religion.charAt(0).toUpperCase() + religion.slice(1);
-    };
-
-    const formatDate = (dateString) => {
-      if (!dateString) return "";
-      const date = new Date(dateString);
-      if (isNaN(date.getTime())) return dateString;
-      return date.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      });
-    };
-
-    // Format class untuk display ("kelas 10" -> "Kelas 10")
-    const formatClass = (className) => {
-      if (!className) return "";
-
-      // Extract number dari "kelas 10"
-      const match = className.match(/\d+/);
-      if (!match) return className;
-
-      const num = parseInt(match[0]);
-      if (num >= 1 && num <= 6) return `Kelas ${num} SD`;
-      if (num >= 7 && num <= 9) return `Kelas ${num} SMP`;
-      if (num >= 10 && num <= 12) return `Kelas ${num} SMA`;
-
-      return className;
-    };
-
+    const data = await getStudentProfile();
     student.value = {
-      photoUrl: user.profile_photo_url
-        ? `http://localhost:8000/storage/${user.profile_photo_url}`
-        : user.photo || "",
-      namaLengkap: user.name || "",
-      email: user.email || "",
-      jenisKelamin: genderDisplay[user.gender] || user.gender || user.jenis_kelamin || "",
-      tanggalLahir: formatDate(user.date_of_birth || user.birth_date || user.tanggal_lahir),
-      phone: user.telephone_number || user.phone || user.telepon || "",
-      agama: religionDisplay(user.religion) || user.agama || "",
+      photoUrl: photoUrl(data.profile_photo_url, data.name),
+      namaLengkap: data.name,
+      email: data.email,
+      jenisKelamin: formatGender(data.gender),
+      tanggalLahir: formatDate(data.date_of_birth),
+      phone: data.telephone_number,
+      agama: capitalize(data.religion),
       alamat: {
-        provinsi: user.home_address?.province || user.province || user.address_province || user.provinsi || "",
-        kota: user.home_address?.regency || user.regency || user.city || user.address_city || user.kota || "",
-        kecamatan: user.home_address?.district || user.district || user.address_district || user.kecamatan || "",
-        desa: user.home_address?.subdistrict || user.subdistrict || user.address_village || user.desa || "",
-        detail: user.home_address?.street || user.street || user.address_detail || user.alamat || "",
+        provinsi: data.province,
+        kota: data.city,
+        kecamatan: data.district,
+        desa: data.subdistrict,
+        detail: data.street,
       },
-      latitude: user.latitude || null,
-      longitude: user.longitude || null,
-      sekolah: {
-        asalSekolah: user.school || user.school_name || user.asal_sekolah || "",
-        kelas: formatClass(user.class || user.grade || user.kelas || ""),
-      },
-      orangtua: {
-        nama: user.parent || user.parent_name || user.nama_orangtua || "",
-        telepon: user.parent_telephone_number || user.parent_phone || user.telepon_orangtua || "",
-      },
-      progress: user.progress || 0,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      sekolah: { asalSekolah: data.school, kelas: formatClass(data.class) },
+      orangtua: { nama: data.parent, telepon: data.parent_telephone_number },
     };
-  } catch (err) {
-    console.error("Gagal load profile:", err);
-    errorMessage.value = err.message || "Gagal memuat profil siswa";
-
-    if (err.message?.toLowerCase().includes("unauthenticated") || err.message?.includes("401")) {
-      router.push("/login");
-    }
+  } catch (error) {
+    errorMessage.value = error.message;
   } finally {
     isLoading.value = false;
   }
 };
 
-const editProfile = () => {
-  router.push("/student/edit-profile");
-};
-
-const handleBack = () => {
-  router.push("/student/dashboard");
-};
-
+const editProfile = () => router.push("/student/edit-profile");
+const handleBack = () => router.push("/student/dashboard");
 const logout = async () => {
-  try {
-    await apiLogout(); 
-  } catch (e) {
-    console.error("Logout error:", e);
-  } finally {
-    localStorage.removeItem("auth_token");
-    router.push("/login");
-  }
+  await endSession();
+  router.push("/login");
 };
 
-onMounted(() => {
-  loadProfile();
-});
+onMounted(loadProfile);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;600;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-/* ANIMASI SHIFT WRAPPER */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px; 
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-/* COMPONENT: CARD */
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
-
 /* COMPONENT: FIELD BOX */
 .field-box {
   background: #F4F7FB;

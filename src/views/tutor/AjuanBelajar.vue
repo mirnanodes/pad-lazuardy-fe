@@ -4,7 +4,7 @@
       <NavbarTutor />
     </div>
 
-    <div class="lz-main-wrapper flex flex-col flex-1">
+    <div class="flex flex-col flex-1">
       <main class="flex-1 py-8 px-6 md:px-12 max-w-[1040px] w-full mx-auto font-body">
         <!-- Header with Back Button -->
         <div class="mb-8">
@@ -30,6 +30,16 @@
           <p class="mt-5 text-xs font-bold text-[#5a6370] uppercase tracking-widest">Memuat ajuan belajar...</p>
         </div>
 
+        <div v-else-if="errorMessage" class="hifi-card p-16 text-center">
+          <p class="text-sm font-medium text-[#5a6370] mb-5">{{ errorMessage }}</p>
+          <button
+            @click="loadLearningRequests"
+            class="px-6 py-3 bg-[#1D9E75] text-white rounded-lg font-bold hover:bg-[#0F6E56]"
+          >
+            Coba Lagi
+          </button>
+        </div>
+
         <!-- Student Request Cards -->
         <div v-else class="space-y-6">
           <div
@@ -43,12 +53,7 @@
                 <img
                   :src="student.photo"
                   :alt="student.name"
-                  @error="
-                    (e) =>
-                      (e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                        student.name
-                      )}&size=150&background=0C447C&color=fff&bold=true`)
-                  "
+                  @error="(event) => usePlaceholderPhoto(event, student.name)"
                   class="w-24 h-24 rounded-xl object-cover border-4 border-white shadow-md"
                 />
               </div>
@@ -93,14 +98,14 @@
               <!-- Action Buttons -->
               <div class="flex md:flex-col gap-3 justify-end items-end">
                 <button
-                  @click="handleReject(student.id)"
+                  @click="handleReject(student)"
                   :disabled="processing === student.id"
                   class="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-bold hover:bg-gray-50 transition-all w-full md:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {{ processing === student.id ? "Memproses..." : "Tolak" }}
                 </button>
                 <button
-                  @click="handleAccept(student.id)"
+                  @click="handleAccept(student)"
                   :disabled="processing === student.id"
                   class="px-6 py-3 bg-[#1D9E75] text-white rounded-lg font-bold hover:bg-[#0F6E56] transition-all shadow-md w-full md:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -132,196 +137,65 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import {
-  ArrowLeft,
-  BookOpen,
-  Calendar,
-  Clock,
-  Phone,
-  Inbox,
-} from "lucide-vue-next";
+import { ArrowLeft, BookOpen, Calendar, Clock, Phone, Inbox } from "lucide-vue-next";
 import NavbarTutor from "@/components/layout/navbar-tutor.vue";
 import {
-  getTutorDashboard,
   acceptLearningRequest,
+  getTutorDashboard,
   rejectLearningRequest,
-} from "@/services/tutorDashboardService";
+} from "@/services/tutorAccountService";
+import { confirmAction, notify } from "@/utils/dialog";
+import { avatarUrl } from "@/utils/format";
+import { pendingRequests } from "@/utils/tutorSchedule";
 
 const router = useRouter();
 const isLoading = ref(true);
+const errorMessage = ref("");
 const processing = ref(null);
 const students = ref([]);
 
-// Helper function untuk format tanggal
-const formatDate = (dateString) => {
-  if (!dateString) return "N/A";
-
-  const date = new Date(dateString);
-  const days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-  const months = [
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-  ];
-
-  const dayName = days[date.getDay()];
-  const day = date.getDate();
-  const month = months[date.getMonth()];
-  const year = date.getFullYear();
-
-  return `${dayName}, ${day} ${month} ${year}`;
-};
-
-// Load learning requests from API
 const loadLearningRequests = async () => {
+  isLoading.value = true;
+  errorMessage.value = "";
   try {
-    isLoading.value = true;
-    const dashboard = await getTutorDashboard();
-
-    console.log("Dashboard data:", dashboard);
-
-    // Filter only active (pending approval) schedules that haven't been accepted yet
-    const activeRequests =
-      dashboard.taken_schedules?.filter(
-        (schedule) =>
-          schedule.status === "active" &&
-          schedule.is_accepted === false && // Only show not yet accepted
-          new Date(schedule.date) >= new Date().setHours(0, 0, 0, 0)
-      ) || [];
-
-    console.log("Active requests:", activeRequests);
-
-    students.value = activeRequests.map((schedule) => ({
-      id: schedule.id,
-      name: schedule.student_name || "N/A",
-      photo:
-        schedule.student_photo && schedule.student_photo.trim() !== ""
-          ? schedule.student_photo
-          : `https://ui-avatars.com/api/?name=${encodeURIComponent(
-              schedule.student_name || "Student"
-            )}&size=150&background=0C447C&color=fff&bold=true`,
-      subject: schedule.subject_name || "N/A",
-      schedule: formatDate(schedule.date),
-      time: schedule.schedule_time || "N/A",
-      phone: schedule.student_phone || null,
-    }));
-
-    console.log("Formatted students:", students.value);
+    const { taken_schedules: schedules } = await getTutorDashboard();
+    students.value = pendingRequests(schedules);
   } catch (error) {
-    console.error("Error loading learning requests:", error);
-    alert("Gagal memuat daftar ajuan belajar");
+    errorMessage.value = error.message;
   } finally {
     isLoading.value = false;
   }
 };
 
-const goBack = () => {
-  router.push("/tutor/dashboard");
-};
+const goBack = () => router.push("/tutor/dashboard");
 
-const handleAccept = async (studentId) => {
-  if (!confirm("Apakah Anda yakin ingin menerima ajuan belajar ini?")) {
-    return;
-  }
-
+async function respond(student, action, verb) {
+  const question = `Yakin ingin ${verb} ajuan belajar dari ${student.name}?`;
+  if (!(await confirmAction(question, "Konfirmasi Ajuan"))) return;
+  processing.value = student.id;
   try {
-    processing.value = studentId;
-    await acceptLearningRequest(studentId);
-
-    const student = students.value.find((s) => s.id === studentId);
-    alert(
-      `Ajuan dari ${student.name} telah diterima! Siswa akan masuk ke daftar siswa Anda.`
-    );
-
-    // Remove from list after accepting
-    students.value = students.value.filter((s) => s.id !== studentId);
-
-    // Redirect to dashboard to see updated data
-    router.push("/tutor/dashboard");
+    await action(student.id);
+    students.value = students.value.filter(({ id }) => id !== student.id);
+    notify(`Berhasil ${verb} ajuan dari ${student.name}.`, "success");
   } catch (error) {
-    console.error("Error accepting request:", error);
-    alert("Gagal menerima ajuan belajar");
+    notify(error.message, "error");
   } finally {
     processing.value = null;
   }
+}
+
+const handleAccept = (student) => respond(student, acceptLearningRequest, "menerima");
+const handleReject = (student) => respond(student, rejectLearningRequest, "menolak");
+
+const usePlaceholderPhoto = (event, name) => {
+  event.target.onerror = null;
+  event.target.src = avatarUrl(name);
 };
 
-const handleReject = async (studentId) => {
-  if (!confirm("Apakah Anda yakin ingin menolak ajuan belajar ini?")) {
-    return;
-  }
-
-  try {
-    processing.value = studentId;
-    await rejectLearningRequest(studentId);
-
-    const student = students.value.find((s) => s.id === studentId);
-    alert(`Ajuan dari ${student.name} telah ditolak.`);
-
-    // Remove from list after rejecting
-    students.value = students.value.filter((s) => s.id !== studentId);
-  } catch (error) {
-    console.error("Error rejecting request:", error);
-    alert("Gagal menolak ajuan belajar");
-  } finally {
-    processing.value = null;
-  }
-};
-
-// Load data on mount
-onMounted(() => {
-  loadLearningRequests();
-});
+onMounted(loadLearningRequests);
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap');
-
-.dashboard-scope {
-  --border: rgba(0,0,0,0.08);
-}
-
-.font-heading { font-family: 'Nunito', sans-serif; }
-.font-body { font-family: 'DM Sans', sans-serif; }
-
-/* ANIMASI SHIFT WRAPPER */
-@keyframes lz-content-shift {
-  0% {
-    margin-left: 260px;
-  }
-  100% {
-    margin-left: 88px;
-  }
-}
-
-.lz-main-wrapper {
-  animation: lz-content-shift linear both;
-  animation-timeline: scroll(root);
-  animation-range: 0px 60px;
-}
-
-@supports not (animation-timeline: scroll()) {
-  .lz-main-wrapper {
-    margin-left: 260px;
-  }
-}
-
-/* HI-FI CARD SYSTEM */
-.hifi-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.02);
-}
 </style>

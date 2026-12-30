@@ -53,38 +53,22 @@
         >
           <div class="tutor-header">
             <img
-              :src="
-                tutor.photo ||
-                `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                  tutor.name
-                )}&background=41a6c2&color=fff&size=128&bold=true`
-              "
+              :src="tutor.photo"
               :alt="tutor.name"
               class="tutor-photo"
               @error="handleImageError"
             />
             <div class="tutor-info">
               <h3 class="tutor-name">{{ tutor.name }}</h3>
-              <p class="tutor-subject">{{ tutor.subject }}</p>
-              <p class="tutor-level">{{ tutor.level }}</p>
-            </div>
-          </div>
-
-          <div class="tutor-stats">
-            <div class="stat-item">
-              <Users :size="16" />
-              <span>{{ tutor.totalStudents || 0 }} Siswa</span>
-            </div>
-            <div class="stat-item">
-              <BookOpen :size="16" />
-              <span>{{ tutor.totalSessions || 0 }} Sesi</span>
+              <p class="tutor-subject">{{ tutor.subjects.join(", ") || "-" }}</p>
+              <p class="tutor-level">{{ tutor.levels.join(", ") }}</p>
             </div>
           </div>
 
           <div class="tutor-rating">
             <Star :size="16" fill="#FFD700" color="#FFD700" />
-            <span class="rating-value">{{ tutor.rating || 0 }}</span>
-            <span class="rating-count">({{ tutor.reviews || 0 }} Ulasan)</span>
+            <span class="rating-value">{{ tutor.rating }}</span>
+            <span class="rating-count">({{ tutor.reviewCount }} Ulasan)</span>
           </div>
 
           <p class="tutor-description">{{ tutor.description }}</p>
@@ -100,92 +84,45 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { Search, Filter, Star, ArrowLeft } from "lucide-vue-next";
 import NavbarAdmin from "@/components/layout/navbar-admin.vue";
-import {
-  Search,
-  Filter,
-  Users,
-  BookOpen,
-  Star,
-  ArrowLeft,
-} from "lucide-vue-next";
-import { getAllTutors, getSubjects } from "@/services/adminDashboardService";
+import { getTutors } from "@/services/adminService";
+import { notify } from "@/utils/dialog";
+import { avatarUrl } from "@/utils/format";
+import { filterTutors } from "@/utils/tutorFilter";
 
 const router = useRouter();
 
 const searchName = ref("");
 const searchSubject = ref("");
-const loading = ref(false);
-const tutors = ref([]);
-const subjects = ref([]);
+const loading = ref(true);
+const allTutors = ref([]);
 
-// Load data on mount
-onMounted(async () => {
-  await loadSubjects();
-  await loadTutors();
-});
+const subjects = computed(() =>
+  [...new Set(allTutors.value.flatMap((tutor) => tutor.subjects))].sort()
+);
+const tutors = computed(() =>
+  filterTutors(allTutors.value, { search: searchName.value, subject: searchSubject.value })
+);
 
-// Watch for search changes and reload tutors
-watch([searchName, searchSubject], async () => {
-  await loadTutors();
-});
-
-// Load subjects from database
-const loadSubjects = async () => {
-  try {
-    const data = await getSubjects();
-    subjects.value = data;
-  } catch (error) {
-    console.error("Error loading subjects:", error);
-  }
+const viewTutorDetail = (id) => router.push(`/admin/kelola-tutor/${id}`);
+const goToDashboard = () => router.push("/admin/dashboard");
+const handleImageError = (event) => {
+  event.target.onerror = null;
+  event.target.src = avatarUrl(event.target.alt);
 };
 
-// Load tutors from database
-const loadTutors = async () => {
-  loading.value = true;
+onMounted(async () => {
   try {
-    const params = {};
-    if (searchName.value) params.search = searchName.value;
-    if (searchSubject.value) params.subject = searchSubject.value;
-
-    const data = await getAllTutors(params);
-    tutors.value = data;
+    allTutors.value = await getTutors();
   } catch (error) {
-    console.error("Error loading tutors:", error);
-    tutors.value = [];
+    notify(error.message, "error");
   } finally {
     loading.value = false;
   }
-};
-
-// Navigate to tutor detail
-const viewTutorDetail = (tutorId) => {
-  router.push(`/admin/kelola-tutor/${tutorId}`);
-};
-
-// Navigate back to dashboard
-const goToDashboard = () => {
-  router.push("/admin/dashboard");
-};
-
-// Get tutor photo with fallback to UI Avatars
-const getTutorPhoto = (photo) => {
-  if (photo && photo.startsWith("http")) {
-    return photo;
-  }
-  // Return a colorful avatar placeholder with initials
-  return null; // Will be handled by @error event
-};
-
-// Handle image error - show avatar with initials
-const handleImageError = (event) => {
-  const tutorName = event.target.alt || "User";
-  event.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-    tutorName
-  )}&background=41a6c2&color=fff&size=128&bold=true`;
-};
+});
 </script>
 
 <style scoped>
