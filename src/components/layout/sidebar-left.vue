@@ -4,53 +4,22 @@
     <!-- Nav -->
     <nav class="lz-nav">
       <RouterLink
-        to="/student/dashboard"
-        @click="close"
-        :class="['lz-item', isActive('dashboard') && 'lz-item--active']"
+        v-for="item in MENU"
+        :key="item.to"
+        :to="item.to"
+        :title="item.label"
+        :class="['lz-item', route.path === item.to && 'lz-item--active']"
       >
         <div class="lz-item-icon-wrap">
-          <LayoutDashboard class="lz-item-icon" />
+          <component :is="item.icon" class="lz-item-icon" />
         </div>
-        <span class="lz-label">Dashboard</span>
-      </RouterLink>
-
-      <RouterLink
-        to="/packages"
-        @click="close"
-        :class="['lz-item', isActive('paket') && 'lz-item--active']"
-      >
-        <div class="lz-item-icon-wrap">
-          <BookText class="lz-item-icon" />
-        </div>
-        <span class="lz-label">Paket Belajar</span>
-      </RouterLink>
-
-      <RouterLink
-        to="/student/schedule"
-        @click="close"
-        :class="['lz-item', isActive('jadwal') && 'lz-item--active']"
-      >
-        <div class="lz-item-icon-wrap">
-          <CalendarDays class="lz-item-icon" />
-        </div>
-        <span class="lz-label">Jadwal Belajar</span>
-      </RouterLink>
-
-      <RouterLink
-        to="/student/payment-history"
-        @click="close"
-        :class="['lz-item', isActive('riwayat') && 'lz-item--active']"
-      >
-        <div class="lz-item-icon-wrap">
-          <History class="lz-item-icon" />
-        </div>
-        <span class="lz-label">Riwayat Bayar</span>
+        <span class="lz-label">{{ item.label }}</span>
       </RouterLink>
     </nav>
 
     <!-- Logout -->
     <div class="lz-logout-area">
-      <button @click="handleLogout" class="lz-logout-btn">
+      <button @click="handleLogout" class="lz-logout-btn" title="Keluar">
         <div class="lz-item-icon-wrap">
           <LogOut class="lz-item-icon lz-logout-icon" />
         </div>
@@ -62,68 +31,27 @@
 </template>
 
 <script setup>
-import { defineProps, defineEmits } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import {
-  LayoutDashboard,
-  BookText,
-  History,
-  CalendarDays,
-  LogOut,
-} from "lucide-vue-next";
-import { logout as apiLogout } from "@/services/authService";
+import { LayoutDashboard, BookText, History, CalendarDays, LogOut } from "lucide-vue-next";
+import { logout } from "@/services/authService";
 
-const props = defineProps({
-  isOpen: {
-    type: Boolean,
-    default: false,
-  },
-  active: {
-    type: String,
-    default: "",
-  },
-});
+const MENU = [
+  { to: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/packages", label: "Paket Belajar", icon: BookText },
+  { to: "/student/schedule", label: "Jadwal Belajar", icon: CalendarDays },
+  { to: "/student/payment-history", label: "Riwayat Bayar", icon: History },
+];
 
-const emit = defineEmits(["close"]);
-
-const close = () => {
-  emit("close");
-};
-
+const route = useRoute();
 const router = useRouter();
 
 const handleLogout = async () => {
-  try {
-    await apiLogout();
-  } catch (e) {
-    console.error("Logout error:", e);
-  } finally {
-    localStorage.removeItem("auth_token");
-    router.push("/login");
-  }
-};
-
-const route = useRoute();
-
-const isActive = (menu) => {
-  switch (menu) {
-    case "dashboard":
-      return route.path === "/student/dashboard";
-    case "paket":
-      return route.path === "/packages";
-    case "jadwal":
-      return route.path === "/student/schedule";
-    case "riwayat":
-      return route.path === "/student/payment-history";
-    default:
-      return false;
-  }
+  await logout();
+  router.push("/login");
 };
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap');
-
 /*
   ─────────────────────────────────────────────────────────────
   CSS Scroll-driven Animation
@@ -158,18 +86,6 @@ const isActive = (menu) => {
   }
 }
 
-@keyframes lz-label-hide {
-  0%   { opacity: 1; max-width: 160px; overflow: hidden; white-space: nowrap; }
-  60%  { opacity: 0; max-width: 160px; }
-  100% { opacity: 0; max-width: 0;     overflow: hidden; white-space: nowrap; }
-}
-
-@keyframes lz-logo-text-hide {
-  0%   { opacity: 1; max-width: 160px; }
-  60%  { opacity: 0; max-width: 160px; }
-  100% { opacity: 0; max-width: 0;     }
-}
-
 /* ── Sidebar shell ─────────────────────────────────────────── */
 .lz-sidebar {
   position: fixed;
@@ -178,8 +94,14 @@ const isActive = (menu) => {
   flex-direction: column;
   overflow: hidden;
 
-  /* Base border tebalnya */
-  border: 1.5px solid #0C447C;
+  /* Posisi dasar, dipakai juga saat halaman tidak bisa digulir */
+  top: 72px;
+  left: 0;
+  width: 260px;
+  height: calc(100vh - 72px);
+  background: #ffffff;
+  border: 1.5px solid;
+  border-color: transparent #0C447C transparent transparent;
 
   /* Menjalankan animasi ukuran & posisi */
   animation: lz-sidebar-float linear both;
@@ -187,30 +109,15 @@ const isActive = (menu) => {
   animation-range: 0px 60px;
 }
 
-/* ── Fallback: Firefox & Safari yang belum support ─────────── */
-@supports not (animation-timeline: scroll()) {
-  .lz-sidebar { 
-    animation: none; 
-    top: 72px;
-    height: calc(100vh - 72px);
-    width: 260px; 
-    left: 0; 
-    border-radius: 0;
-    border-color: transparent #0C447C transparent transparent;
+/* Di HP sidebar hanya berupa ikon */
+@media (max-width: 767px) {
+  .lz-sidebar {
+    animation: none;
+    width: 64px;
   }
-  .lz-label { animation: none; opacity: 1; max-width: 160px; }
-  .lz-logo-text-wrap { animation: none; opacity: 1; max-width: 160px; }
-}
-
-/* ── Logo area ─────────────────────────────────────────────── */
-.lz-logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px 16px;
-  border-bottom: 1px solid rgba(12, 68, 124, 0.1);
-  flex-shrink: 0;
-  background: transparent;
+  .lz-label {
+    display: none;
+  }
 }
 
 /* ── Nav ───────────────────────────────────────────────────── */

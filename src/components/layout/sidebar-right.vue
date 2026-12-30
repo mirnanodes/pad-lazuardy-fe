@@ -112,7 +112,7 @@
                   d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
                 />
               </svg>
-              <p>Tidak ada notifikasi</p>
+              <p>{{ errorMessage || "Tidak ada notifikasi" }}</p>
             </div>
           </template>
         </div>
@@ -122,172 +122,81 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from "vue";
+import { computed, ref, watch } from "vue";
 import NotificationItem from "./NotificationItem.vue";
 import { getNotifications, markAsRead } from "@/services/notificationService";
+import { formatDate, toDateKey } from "@/utils/format";
 
 const props = defineProps({
-  isOpen: {
-    type: Boolean,
-    default: false,
-  },
+  isOpen: { type: Boolean, default: false },
 });
-
-// Debug: Watch isOpen changes
-watch(
-  () => props.isOpen,
-  (newVal) => {
-    console.log("SidebarRight isOpen changed to:", newVal);
-    if (newVal) {
-      // Fetch notifications when sidebar opens
-      fetchNotifications();
-    }
-  }
-);
-
 const emit = defineEmits(["close", "update-count"]);
 
-const close = () => {
-  console.log("Closing sidebar-right");
-  emit("close");
-};
+const close = () => emit("close");
 
-// State
 const allNotifications = ref([]);
 const isLoading = ref(false);
+const errorMessage = ref("");
 const currentPage = ref(1);
 const lastPage = ref(1);
 
-// Fetch notifications from backend
 const fetchNotifications = async (page = 1) => {
   if (isLoading.value) return;
-
+  isLoading.value = true;
+  errorMessage.value = "";
   try {
-    isLoading.value = true;
-    const token = localStorage.getItem("auth_token");
-
-    if (!token) {
-      console.warn("No auth token found");
-      allNotifications.value = [];
-      isLoading.value = false;
-      return;
-    }
-
-    console.log("Fetching notifications, page:", page);
-    const res = await getNotifications(page);
-    console.log("Notifications response:", res);
-
-    if (page === 1) {
-      // Replace all notifications on first page
-      allNotifications.value = res.data || [];
-    } else {
-      // Append for pagination
-      allNotifications.value = [...allNotifications.value, ...(res.data || [])];
-    }
-
-    currentPage.value = res.current_page || 1;
-    lastPage.value = res.last_page || 1;
-
-    console.log("Loaded notifications:", allNotifications.value.length);
+    const result = await getNotifications(page);
+    allNotifications.value =
+      page === 1 ? result.items : [...allNotifications.value, ...result.items];
+    currentPage.value = result.currentPage;
+    lastPage.value = result.lastPage;
   } catch (error) {
-    console.error("Failed to fetch notifications:", error);
-    console.error("Error details:", error.response?.data || error.message);
-    // Set empty array on error to prevent undefined issues
-    allNotifications.value = [];
-    currentPage.value = 1;
-    lastPage.value = 1;
+    errorMessage.value = error.message;
   } finally {
     isLoading.value = false;
   }
 };
 
-// Handle notification click (mark as read)
-const handleNotificationClick = async (notification) => {
-  if (notification.read_at) return; // Already read
+watch(
+  () => props.isOpen,
+  (isOpen) => {
+    if (isOpen) fetchNotifications();
+  },
+  { immediate: true }
+);
 
+const handleNotificationClick = async (notification) => {
+  if (notification.read_at) return;
   try {
     await markAsRead(notification.id);
-    // Update local state
-    const index = allNotifications.value.findIndex(
-      (n) => n.id === notification.id
-    );
-    if (index !== -1) {
-      allNotifications.value[index].read_at = new Date().toISOString();
-    }
-    // Notify parent to update badge count
+    notification.read_at = new Date().toISOString();
     emit("update-count");
   } catch (error) {
-    console.error("Failed to mark notification as read:", error);
+    errorMessage.value = error.message;
   }
 };
 
-// Group notifications by date
+const dateKeyOf = (notification) => toDateKey(new Date(notification.created_at));
+
 const todayNotifications = computed(() => {
-  const today = new Date().toISOString().split("T")[0];
-  return allNotifications.value.filter((n) => {
-    const notifDate = new Date(n.created_at).toISOString().split("T")[0];
-    return notifDate === today;
-  });
+  const today = toDateKey(new Date());
+  return allNotifications.value.filter((n) => dateKeyOf(n) === today);
 });
 
 const groupedNotifications = computed(() => {
+  const today = toDateKey(new Date());
   const groups = {};
-  const today = new Date().toISOString().split("T")[0];
-
-  allNotifications.value.forEach((notif) => {
-    const notifDate = new Date(notif.created_at).toISOString().split("T")[0];
-
-    if (notifDate !== today) {
-      if (!groups[notifDate]) {
-        groups[notifDate] = [];
-      }
-      groups[notifDate].push(notif);
-    }
-  });
-
+  for (const notification of allNotifications.value) {
+    const key = dateKeyOf(notification);
+    if (key !== today) (groups[key] ??= []).push(notification);
+  }
   return Object.keys(groups)
-    .sort((a, b) => new Date(b) - new Date(a))
-    .map((date) => ({
-      date: formatDate(date),
-      items: groups[date],
-    }));
+    .sort()
+    .reverse()
+    .map((key) => ({ date: formatDate(key), items: groups[key] }));
 });
 
-const formatDate = (dateStr) => {
-  const date = new Date(dateStr);
-  const day = date.getDate();
-  const months = [
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-  ];
-  const month = months[date.getMonth()];
-  const year = date.getFullYear();
-  return `${day} ${month} ${year}`;
-};
-
-// Load more notifications
-const loadMore = () => {
-  if (currentPage.value < lastPage.value) {
-    fetchNotifications(currentPage.value + 1);
-  }
-};
-
-onMounted(() => {
-  // Initial fetch if sidebar is already open
-  if (props.isOpen) {
-    fetchNotifications();
-  }
-});
+const loadMore = () => fetchNotifications(currentPage.value + 1);
 </script>
 
 <style scoped>

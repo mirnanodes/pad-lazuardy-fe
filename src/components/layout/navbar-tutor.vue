@@ -55,35 +55,23 @@
                 v-if="showProfileTooltip"
                 class="absolute top-full right-0 mt-2 w-64 bg-white rounded-lg shadow-xl border p-4 z-50"
               >
-                <div
-                  v-if="isLoadingProfile"
-                  class="flex items-center justify-center py-4"
-                >
-                  <div
-                    class="animate-spin rounded-full h-8 w-8 border-b-2 border-teal-500"
-                  ></div>
-                </div>
-                <div v-else class="flex items-center gap-3">
+                <div class="flex items-center gap-3">
                   <div
                     class="w-12 h-12 bg-teal-500 rounded-full flex items-center justify-center text-white font-semibold overflow-hidden"
                   >
                     <img
-                      v-if="student?.photo && student.photo !== 'default'"
-                      :src="student.photo"
-                      :alt="student?.name || 'User'"
+                      :src="tutor.photo"
+                      :alt="tutor.name"
                       class="w-full h-full object-cover"
                       @error="handlePhotoError"
                     />
-                    <span v-else class="text-lg">{{
-                      (student?.name || "U").charAt(0).toUpperCase()
-                    }}</span>
                   </div>
                   <div>
                     <p class="font-semibold text-gray-900">
-                      {{ student?.name || "Loading..." }}
+                      {{ tutor.name }}
                     </p>
                     <p class="text-sm text-gray-500">
-                      {{ student?.email || "" }}
+                      {{ tutor.email }}
                     </p>
                   </div>
                 </div>
@@ -102,96 +90,30 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { ref } from "vue";
+import { useRouter } from "vue-router";
 import { CircleUser } from "lucide-vue-next";
-import { getTutorProfile } from "@/services/tutorProfileService";
+import { useScrolled } from "@/composables/useScrolled";
+import { getUser } from "@/services/session";
+import { avatarUrl, photoUrl } from "@/utils/format";
 
 const router = useRouter();
-const route = useRoute();
-
-// Scroll state
-const isScrolled = ref(false);
-
+const isScrolled = useScrolled();
 const navHeight = "75px";
 const showProfileTooltip = ref(false);
 
-// Student data from API
-const student = ref({
-  name: "Loading...",
-  email: "Loading...",
-  photo: "default",
-  address: "",
-  phone: "",
-  class: "",
-  school: "",
-  progress: 0,
-});
-
-const isLoadingProfile = ref(false);
-
-// Fetch profile data from API
-const fetchProfileData = async () => {
-  try {
-    isLoadingProfile.value = true;
-
-    // Ambil data user dari backend
-    const user = await getTutorProfile();
-
-    student.value = {
-      name: user.namaLengkap || "User",
-      email: user.email || "",
-      photo: user.photo || "default",
-      address: user.alamatLengkap || "",
-      phone: user.noTelepon || "",
-      class: user.marketSiswa || "",
-      school: "",
-      progress: 0,
-    };
-  } catch (error) {
-    console.error("Failed to fetch profile:", error);
-    // Kalau mau, boleh tetap pakai fallback dummy
-    student.value = {
-      name: "User",
-      email: "user@example.com",
-      photo: "default",
-      address: "",
-      phone: "",
-      class: "",
-      school: "",
-      progress: 0,
-    };
-  } finally {
-    isLoadingProfile.value = false;
-  }
+const user = getUser();
+const tutor = {
+  name: user?.name || "Tutor",
+  email: user?.email || "",
+  photo: photoUrl(user?.profile_photo_url, user?.name),
 };
 
-const handleProfileClick = () => {
-  showProfileTooltip.value = false;
-  router.push("/tutor/profile-tutor");
-};
-
-// Handle photo error
+const handleProfileClick = () => router.push("/tutor/profile-tutor");
 const handlePhotoError = (event) => {
-  console.log("Photo failed to load, using fallback");
-  event.target.style.display = "none";
+  event.target.onerror = null;
+  event.target.src = avatarUrl(tutor.name);
 };
-
-// Scroll handler
-const handleScroll = () => {
-  isScrolled.value = window.scrollY > 20;
-};
-
-// Lifecycle
-onMounted(() => {
-  window.addEventListener("scroll", handleScroll);
-  // Fetch profile data saat component mounted
-  fetchProfileData();
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("scroll", handleScroll);
-});
 </script>
 
 <style scoped>
