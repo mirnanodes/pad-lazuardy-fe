@@ -129,7 +129,7 @@ P
 <script setup>
 import { ref } from "vue";
 import { useRouter } from "vue-router";
-import axios from "axios";
+import { requestPasswordReset } from "@/services/authService";
 
 const router = useRouter();
 const email = ref("");
@@ -137,75 +137,30 @@ const loading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 
-const handleBack = () => {
-  router.push("/login");
-};
+const handleBack = () => router.push("/login");
 
 const handleSend = async () => {
-  // Reset messages
   errorMessage.value = "";
   successMessage.value = "";
 
-  // Validasi email
-  if (!email.value) {
-    errorMessage.value = "Email tidak boleh kosong.";
-    return;
-  }
-
-  // Validasi format email
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailPattern.test(email.value)) {
-    errorMessage.value = "Format email tidak valid.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+    errorMessage.value = email.value
+      ? "Format email tidak valid."
+      : "Email tidak boleh kosong.";
     return;
   }
 
   loading.value = true;
-
   try {
-    const response = await axios.post(
-      "http://localhost:8000/api/forgot-password",
-      {
-        email: email.value,
-      }
-    );
-
-    console.log("Response:", response.data);
-
-    // Simpan temp_token dan email untuk step berikutnya
-    localStorage.setItem("reset_temp_token", response.data.temp_token);
-    localStorage.setItem("reset_email", email.value);
-
+    const { temp_token: tempToken } = await requestPasswordReset(email.value);
+    sessionStorage.setItem("reset:temp_token", tempToken);
+    sessionStorage.setItem("reset:email", email.value);
     successMessage.value =
-      "Link reset password telah dikirim ke email Anda. Silakan cek inbox atau spam folder.";
-
-    // Redirect ke halaman verify OTP setelah 2 detik
-    setTimeout(() => {
-      router.push({
-        name: "VerifyResetOTP",
-        query: { email: email.value },
-      });
-    }, 2000);
+      "Kode OTP telah dikirim ke email Anda. Silakan cek inbox atau folder spam.";
+    setTimeout(() => router.push({ name: "VerifyResetOTP" }), 1500);
   } catch (error) {
-    console.error("Error sending reset password:", error);
-
-    if (error.response) {
-      // Error dari server
-      if (error.response.status === 404) {
-        errorMessage.value = "Email tidak terdaftar di sistem kami.";
-      } else if (error.response.data?.message) {
-        errorMessage.value = error.response.data.message;
-      } else {
-        errorMessage.value =
-          "Gagal mengirim email reset password. Silakan coba lagi.";
-      }
-    } else if (error.request) {
-      // Request dibuat tapi tidak ada response
-      errorMessage.value =
-        "Tidak dapat terhubung ke server. Pastikan koneksi internet Anda aktif.";
-    } else {
-      // Error lainnya
-      errorMessage.value = "Terjadi kesalahan. Silakan coba lagi.";
-    }
+    errorMessage.value =
+      error.status === 422 ? "Email tidak terdaftar di sistem kami." : error.message;
   } finally {
     loading.value = false;
   }

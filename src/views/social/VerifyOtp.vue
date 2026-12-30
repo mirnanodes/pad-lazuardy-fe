@@ -74,7 +74,9 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import axios from "axios";
+import { startSession } from "@/services/authService";
+import { api } from "@/services/http";
+import { homePathFor } from "@/services/session";
 
 const OTP_LENGTH = 4;
 
@@ -189,51 +191,18 @@ async function handleVerify() {
   successMessage.value = "";
 
   try {
-    // Kirim OTP ke backend
-    const response = await axios.post(
-      "http://localhost:8000/api/auth/social/verify-otp",
-      {
-        otp: otpCode.value,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${onboardingToken.value}`,
-        },
-      }
-    );
-
-    const data = response.data;
-
+    const data = await api("/auth/social/verify-otp", {
+      method: "POST",
+      body: { otp: otpCode.value },
+      token: onboardingToken.value,
+    });
     successMessage.value = data?.message || "OTP valid";
     verified.value = true;
-
-    // Simpan auth token
-    const authToken = data.token || data.access_token;
-    if (authToken) {
-      localStorage.setItem("auth_token", authToken);
-    }
-
-    if (data.user) {
-      localStorage.setItem("auth_user", JSON.stringify(data.user));
-    }
-
-    // Redirect sesuai role
-    setTimeout(() => {
-      const redirectPath =
-        userRole.value === "tutor" || data.user?.role === "tutor"
-          ? "/tutor/register-lanjutan"
-          : "/student/dashboard";
-
-      router.replace(redirectPath);
-    }, 1500);
+    const user = await startSession(data.token || data.access_token || onboardingToken.value);
+    setTimeout(() => router.replace(homePathFor(user)), 1000);
   } catch (e) {
-    console.error(e);
     verified.value = false;
-    error.value =
-      e.response?.data?.message ||
-      e.response?.data?.error ||
-      "Kode OTP salah atau sudah kadaluarsa. Silakan coba lagi.";
-
+    error.value = e.message;
     // Reset OTP inputs
     otpDigits.value = Array.from({ length: OTP_LENGTH }, () => "");
     focusBox(0);
@@ -252,18 +221,11 @@ async function handleResendOtp() {
   successMessage.value = "";
 
   try {
-    const response = await axios.post(
-      "http://localhost:8000/api/auth/social/resend-otp",
-      {},
-      {
-        headers: {
-          Authorization: `Bearer ${onboardingToken.value}`,
-        },
-      }
-    );
-
-    successMessage.value =
-      response?.data?.message || "Kode OTP berhasil dikirim ulang!";
+    const data = await api("/auth/social/resend-otp", {
+      method: "POST",
+      token: onboardingToken.value,
+    });
+    successMessage.value = data?.message || "Kode OTP berhasil dikirim ulang!";
     startCountdown(30);
 
     // Reset OTP inputs
@@ -274,11 +236,7 @@ async function handleResendOtp() {
       successMessage.value = "";
     }, 3000);
   } catch (e) {
-    console.error(e);
-    error.value =
-      e.response?.data?.message ||
-      e.response?.data?.error ||
-      "Gagal mengirim ulang OTP. Silakan coba lagi.";
+    error.value = e.message;
   } finally {
     submitting.value = false;
   }

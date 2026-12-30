@@ -108,16 +108,17 @@
 
 <script setup>
 import { ref, computed } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { Eye, EyeClosed } from "lucide-vue-next";
-import hero from "@/assets/hero.png";
+import hero from "@/assets/hero.webp";
 import logo from "@/assets/logo.svg";
-import { loginRequest, fetchMe } from "@/services/auth.js";
-// 1. Import Modal Store
-import { useModalStore } from '@/stores/modalStore';
+import { login } from "@/services/authService";
+import { API_BASE } from "@/services/http";
+import { homePathFor } from "@/services/session";
+import { notify } from "@/utils/dialog";
 
+const route = useRoute();
 const router = useRouter();
-const modal = useModalStore(); // 2. Inisialisasi Modal
 
 const email = ref("");
 const password = ref("");
@@ -126,51 +127,15 @@ const submitting = ref(false);
 const tried = ref(false);
 const serverError = ref("");
 
-function extractErr(e) {
-  return (
-    e?.response?.data?.message ||
-    e?.response?.data?.error ||
-    e?.message ||
-    "Email atau password salah."
-  );
-}
+const isValid = computed(
+  () => /\S+@\S+\.\S+/.test(email.value) && password.value.length >= 8
+);
 
-const isValid = computed(() => {
-  const emailOk = /\S+@\S+\.\S+/.test(email.value);
-  const passOk = (password.value || "").length >= 8;
-  return emailOk && passOk;
-});
-
-function getRedirectPath(user) {
-  if (!user) return "/login";
-
-  let role = null;
-  // ... (Logika penentuan role tetap sama seperti kode aslimu)
-  if (typeof user.role === "string") {
-    role = user.role;
-  } else if (user.role?.name) {
-    role = user.role.name;
-  } else if (user.role_id) {
-    const roleMap = { 1: "admin", 2: "tutor", 3: "student" };
-    role = roleMap[user.role_id];
-  }
-
-  const normalizedRole = String(role || "").toLowerCase().trim();
-
-  switch (normalizedRole) {
-    case "admin":
-    case "administrator":
-      return "/admin/dashboard";
-    case "tutor":
-      const status = user.status || user.tutor_status || user.verification_status;
-      if (status === "active" || status === "approved") return "/tutor/dashboard";
-      return "/tutor/home-pending";
-    case "student":
-    case "siswa":
-      return "/student/dashboard";
-    default:
-      return "/student/dashboard";
-  }
+// Kembali ke halaman yang tadinya diminta; guard tetap menolak jika role tidak cocok
+function nextPath(user) {
+  const { redirect } = route.query;
+  const isInternal = typeof redirect === "string" && /^\/(?![/\\])/.test(redirect);
+  return isInternal ? redirect : homePathFor(user);
 }
 
 const handleLogin = async () => {
@@ -180,56 +145,24 @@ const handleLogin = async () => {
   serverError.value = "";
 
   try {
-    const result = await loginRequest({
-      email: email.value,
-      password: password.value,
-    });
-
-    const token = result?.token ?? result?.access_token ?? result?.data?.token ?? result?.data?.access_token;
-    const userRaw = result?.user ?? result?.data?.user ?? null;
-
-    if (!token) throw new Error("Token tidak ditemukan");
-
-    localStorage.setItem("auth_token", token);
-    if (userRaw) localStorage.setItem("auth_user", JSON.stringify(userRaw));
-
-    // Ambil data detail profil
-    let me = userRaw;
-    try {
-      const meResponse = await fetchMe();
-      me = meResponse?.user || meResponse;
-      if (me) localStorage.setItem("auth_user", JSON.stringify(me));
-    } catch (fetchError) {
-      console.warn("Failed to fetch user profile:", fetchError);
-    }
-
-    const userData = me || userRaw;
-    if (!userData) throw new Error("Data user tidak ditemukan");
-
-    const target = getRedirectPath(userData);
-
-    // 3. Ganti Alert Sukses dengan Modal (pakai await agar user sempat melihat pesan)
-    await modal.showAlert("Berhasil", "Selamat datang kembali! Anda berhasil masuk ke sistem Lazuardy.", "success");
-    
-    await router.replace(target);
-
+    const user = await login({ email: email.value, password: password.value });
+    await router.replace(nextPath(user));
   } catch (error) {
-    console.error("Login error:", error);
-    serverError.value = extractErr(error);
-    
-    // 4. Ganti Alert Gagal dengan Modal
-    modal.showAlert("Login Gagal", serverError.value, "error");
+    serverError.value = error.message;
+    notify(error.message, "error");
   } finally {
     submitting.value = false;
   }
 };
 
-// ... (handleSiswa, handleTutor, dsb tetap sama)
 const handleSiswa = () => router.push("/student/register");
 const handleTutor = () => router.push("/tutor/register");
 const handleForgotPassword = () => router.push("/forgot-password");
-const handleGoogleLogin = () => window.location.href = "http://localhost:8000/auth/google";
-const handleFacebookLogin = () => window.location.href = "http://localhost:8000/auth/facebook";
+const loginWith = (provider) => {
+  window.location.href = `${API_BASE}/auth/${provider}`;
+};
+const handleGoogleLogin = () => loginWith("google");
+const handleFacebookLogin = () => loginWith("facebook");
 </script>
 
 <style scoped>

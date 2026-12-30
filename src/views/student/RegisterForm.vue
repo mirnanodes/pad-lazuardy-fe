@@ -86,10 +86,11 @@
 import { ref, watch, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { Eye, EyeClosed } from "lucide-vue-next";
-import { useRegisterStore } from "@/stores/registerStore";
 import { storeToRefs } from "pinia";
-import { initiateRegister } from "@/services/authRegister";
-import hero from "@/assets/hero.png";
+import { useRegisterStore } from "@/stores/registerStore";
+import { requestRegisterOtp } from "@/services/registerService";
+import { confirmAction } from "@/utils/dialog";
+import hero from "@/assets/hero.webp";
 import logo from "@/assets/logo.svg";
 
 const router = useRouter();
@@ -104,59 +105,32 @@ const { form } = storeToRefs(register);
 onMounted(() => register.loadFromStorage());
 watch(form, () => register.saveToStorage(), { deep: true });
 
-const handleBack = () => {
-  if (confirm("Batalkan pendaftaran? Data yang sudah diisi akan dihapus.")) {
-    if (register.reset) register.reset();
-    else localStorage.removeItem("register:form");
+const handleBack = async () => {
+  if (await confirmAction("Data yang sudah diisi akan dihapus.", "Batalkan pendaftaran?")) {
+    register.reset();
     router.push("/login");
   }
 };
 
-const handleNext = async () => {
-  errorMsg.value = "";
-
-  if ((form.value.password || "").length < 8) {
-    errorMsg.value = "Password minimal 8 karakter";
-    return;
-  }
+function validate() {
+  if (!form.value.email) return "Email wajib diisi";
+  if (form.value.password.length < 8) return "Password minimal 8 karakter";
   if (form.value.password !== form.value.passwordConfirm) {
-    errorMsg.value = "Password dan konfirmasi tidak cocok";
-    return;
+    return "Password dan konfirmasi tidak cocok";
   }
-  if (!form.value.email) {
-    errorMsg.value = "Email wajib diisi";
-    return;
-  }
+  return "";
+}
 
-  // Placeholder data for initial registration step (as required by original payload)
-  const payload = {
-    full_name: form.value.namaLengkap || "Guest",
-    email: form.value.email,
-    password: form.value.password,
-    password_confirmation: form.value.passwordConfirm,
-    gender: form.value.jenisKelamin || "pria",
-    birth_day: form.value.tanggalLahir?.hari || "01",
-    birth_month: form.value.tanggalLahir?.bulan || "01",
-    birth_year: form.value.tanggalLahir?.tahun || "2000",
-    phone: form.value.nomorTelepon || "080000000000",
-    religion: form.value.agama || "islam",
-    address: form.value.alamat || "Indonesia",
-    role: "student",
-  };
+const handleNext = async () => {
+  errorMsg.value = validate();
+  if (errorMsg.value) return;
 
   submitting.value = true;
   try {
-    const res = await initiateRegister(payload);
-    const userEmail = res.email || res.data?.email || payload.email;
-    const tempToken = res.temp_token || res.data?.temp_token || res.token;
-
-    localStorage.setItem("register:email", userEmail);
-    localStorage.setItem("register:temp_token", tempToken);
-    register.saveToStorage();
-
+    await requestRegisterOtp(form.value);
     router.push("/student/register-otp");
-  } catch (e) {
-    errorMsg.value = e?.response?.data?.message || e.message || "Registrasi gagal";
+  } catch (error) {
+    errorMsg.value = error.message;
   } finally {
     submitting.value = false;
   }
