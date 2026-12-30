@@ -93,7 +93,9 @@ async function requestLocation() {
         hint.value = 'Izin sebelumnya ditolak. Buka pengaturan situs di browser untuk mengubahnya.'
       }
     }
-  } catch {}
+  } catch {
+    // Browser lama tidak punya Permissions API
+  }
 
   // Minta posisi → ini yang memicu prompt sistem
   navigator.geolocation.getCurrentPosition(
