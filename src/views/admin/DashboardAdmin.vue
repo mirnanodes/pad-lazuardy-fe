@@ -78,8 +78,8 @@
             <thead>
               <tr>
                 <th>Nama Tutor</th>
-                <th>Pertemuan</th>
-                <th>Pendapatan</th>
+                <th>Email</th>
+                <th>Gaji Belum Dibayar</th>
               </tr>
             </thead>
             <tbody>
@@ -91,8 +91,8 @@
               </tr>
               <tr v-else v-for="tutor in tutorManagementList" :key="tutor.id">
                 <td>{{ tutor.name }}</td>
-                <td>{{ tutor.meetings }}</td>
-                <td>{{ formatCurrency(tutor.earnings) }}</td>
+                <td>{{ tutor.email }}</td>
+                <td>{{ formatCurrency(tutor.salary) }}</td>
               </tr>
             </tbody>
           </table>
@@ -140,20 +140,12 @@
                       Cek Data
                     </button>
                     <button
-                      v-if="
-                        tutor.status &&
-                        tutor.status.toLowerCase().includes('menunggu')
-                      "
                       @click="approveTutor(tutor.id)"
                       class="btn-action btn-approve"
                     >
                       Setujui
                     </button>
                     <button
-                      v-if="
-                        tutor.status &&
-                        tutor.status.toLowerCase().includes('menunggu')
-                      "
                       @click="rejectTutor(tutor.id)"
                       class="btn-action btn-reject"
                     >
@@ -212,20 +204,12 @@
                       Cek Data
                     </button>
                     <button
-                      v-if="
-                        payment.status &&
-                        payment.status.toLowerCase().includes('menunggu')
-                      "
                       @click="verifyPayment(payment.id)"
                       class="btn-action btn-approve"
                     >
                       Verifikasi
                     </button>
                     <button
-                      v-if="
-                        payment.status &&
-                        payment.status.toLowerCase().includes('menunggu')
-                      "
                       @click="rejectPayment(payment.id)"
                       class="btn-action btn-reject"
                     >
@@ -243,240 +227,104 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
+import { DollarSign, Star, Users } from "lucide-vue-next";
 import NavbarAdmin from "@/components/layout/navbar-admin.vue";
-import { Users } from "lucide-vue-next";
-import { DollarSign } from "lucide-vue-next";
-import { Star } from "lucide-vue-next";
-import {
-  getAdminStatistics,
-  getPendingTutors,
-  getPendingPayments,
-  approveTutor as approveUserTutor,
-  rejectTutor as rejectUserTutor,
-  verifyPayment as verifyUserPayment,
-  rejectPayment as rejectUserPayment,
-  getTutorManagementSummary,
-} from "@/services/adminDashboardService";
+import * as admin from "@/services/adminService";
+import { confirmAction, notify } from "@/utils/dialog";
+import { formatRupiah as formatCurrency } from "@/utils/format";
 
 const router = useRouter();
 
-// Statistics data
-const stats = ref({
+/** Data satu tabel beserta status memuatnya, supaya satu bagian gagal tidak menjatuhkan yang lain. */
+function useSection(fetchData, initial = []) {
+  const data = ref(initial);
+  const loading = ref(true);
+  const load = async () => {
+    loading.value = true;
+    try {
+      data.value = await fetchData();
+    } catch (error) {
+      notify(error.message, "error");
+    } finally {
+      loading.value = false;
+    }
+  };
+  return { data, loading, load };
+}
+
+const {
+  data: stats,
+  loading: loadingStats,
+  load: loadStatistics,
+} = useSection(admin.getStatistics, {
   totalStudents: 0,
   totalTutors: 0,
   monthlyTransactions: 0,
   averageRating: 0,
 });
+const {
+  data: tutorVerifications,
+  loading: loadingTutors,
+  load: loadPendingTutors,
+} = useSection(admin.getPendingTutors);
+const {
+  data: paymentVerifications,
+  loading: loadingPayments,
+  load: loadPendingPayments,
+} = useSection(admin.getPendingPayments);
+const {
+  data: tutorManagementList,
+  loading: loadingTutorManagement,
+  load: loadTutorManagement,
+} = useSection(admin.getTutorSalaries);
 
-// Loading states
-const loadingStats = ref(false);
-const loadingTutors = ref(false);
-const loadingPayments = ref(false);
-const loadingTutorManagement = ref(false);
+const viewTutorDetail = (id) => router.push({ path: "/admin/data-tutor", query: { id } });
+const viewPaymentDetail = (id) => router.push({ path: "/admin/data-siswa", query: { id } });
 
-// Tutor verification data
-const tutorVerifications = ref([]);
+async function review(action, id, { question, success, reload }) {
+  if (!(await confirmAction(question, "Konfirmasi"))) return;
+  try {
+    await action(id);
+    notify(success, "success");
+  } catch (error) {
+    notify(error.message, "error");
+  }
+  reload();
+}
 
-// Payment verification data
-const paymentVerifications = ref([]);
+const approveTutor = (id) =>
+  review(admin.approveTutor, id, {
+    question: "Apakah Anda yakin ingin menyetujui tutor ini?",
+    success: "Tutor berhasil disetujui!",
+    reload: loadPendingTutors,
+  });
+const rejectTutor = (id) =>
+  review(admin.rejectTutor, id, {
+    question: "Apakah Anda yakin ingin menolak tutor ini?",
+    success: "Tutor berhasil ditolak.",
+    reload: loadPendingTutors,
+  });
+const verifyPayment = (id) =>
+  review(admin.acceptPayment, id, {
+    question: "Apakah Anda yakin ingin memverifikasi pembayaran ini?",
+    success: "Pembayaran berhasil diverifikasi!",
+    reload: loadPendingPayments,
+  });
+const rejectPayment = (id) =>
+  review(admin.rejectPayment, id, {
+    question: "Apakah Anda yakin ingin menolak pembayaran ini?",
+    success: "Pembayaran berhasil ditolak.",
+    reload: loadPendingPayments,
+  });
 
-// Tutor management data
-const tutorManagementList = ref([]);
-
-// Load dashboard data
 onMounted(() => {
-  console.log("Dashboard mounted, loading data...");
-  // Check if user is authenticated
-  const token = localStorage.getItem("auth_token");
-  const user = JSON.parse(localStorage.getItem("auth_user") || "{}");
-  console.log("Auth token:", token ? "Present" : "Missing");
-  console.log("User role:", user?.role);
-
-  if (!token) {
-    console.error("No auth token found, redirecting to login");
-    router.push("/login");
-    return;
-  }
-
-  if (user?.role !== "admin") {
-    console.error("User is not admin, role:", user?.role);
-    alert("Anda tidak memiliki akses ke halaman ini");
-    router.push("/");
-    return;
-  }
-
-  loadDashboardData();
+  loadStatistics();
+  loadPendingTutors();
+  loadPendingPayments();
+  loadTutorManagement();
 });
-
-const loadDashboardData = async () => {
-  console.log("Starting to load dashboard data...");
-  await Promise.all([
-    loadStatistics(),
-    loadPendingTutors(),
-    loadPendingPayments(),
-    loadTutorManagement(),
-  ]);
-  console.log("Dashboard data loading complete");
-};
-
-// Load statistics
-const loadStatistics = async () => {
-  loadingStats.value = true;
-  try {
-    const data = await getAdminStatistics();
-    console.log("Statistics data:", data); // Debug
-    stats.value = {
-      totalStudents: data.totalStudents || 0,
-      totalTutors: data.totalTutors || 0,
-      monthlyTransactions: data.monthlyTransactions || 0,
-      averageRating: data.averageRating || 0,
-    };
-  } catch (error) {
-    console.error("Error loading statistics:", error);
-    // Don't show alert on error, just log it
-  } finally {
-    loadingStats.value = false;
-  }
-};
-
-// Load pending tutors
-const loadPendingTutors = async () => {
-  loadingTutors.value = true;
-  try {
-    const data = await getPendingTutors();
-    tutorVerifications.value = data;
-  } catch (error) {
-    console.error("Error loading pending tutors:", error);
-    tutorVerifications.value = [];
-  } finally {
-    loadingTutors.value = false;
-  }
-};
-
-// Load pending payments
-const loadPendingPayments = async () => {
-  loadingPayments.value = true;
-  try {
-    const data = await getPendingPayments();
-    paymentVerifications.value = data;
-  } catch (error) {
-    console.error("Error loading pending payments:", error);
-    paymentVerifications.value = [];
-  } finally {
-    loadingPayments.value = false;
-  }
-};
-
-// Load tutor management data
-const loadTutorManagement = async () => {
-  loadingTutorManagement.value = true;
-  try {
-    const data = await getTutorManagementSummary();
-    tutorManagementList.value = data;
-  } catch (error) {
-    console.error("Error loading tutor management:", error);
-    tutorManagementList.value = [];
-  } finally {
-    loadingTutorManagement.value = false;
-  }
-};
-
-// Format currency helper
-const formatCurrency = (amount) => {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-  }).format(amount);
-};
-
-// Tutor verification actions
-const viewTutorDetail = (tutorId) => {
-  router.push(`/admin/data-tutor?id=${tutorId}`);
-};
-
-const approveTutor = async (tutorId) => {
-  if (confirm("Apakah Anda yakin ingin menyetujui tutor ini?")) {
-    try {
-      await approveUserTutor(tutorId);
-      alert("Tutor berhasil disetujui!");
-      // Reload data
-      await loadPendingTutors();
-    } catch (error) {
-      console.error("Error approving tutor:", error);
-      alert(
-        error?.response?.data?.message ||
-          "Gagal menyetujui tutor. Silakan coba lagi."
-      );
-    }
-  }
-};
-
-const rejectTutor = async (tutorId) => {
-  if (confirm("Apakah Anda yakin ingin menolak tutor ini?")) {
-    try {
-      await rejectUserTutor(tutorId);
-      alert("Tutor berhasil ditolak!");
-      // Reload data
-      await loadPendingTutors();
-    } catch (error) {
-      console.error("Error rejecting tutor:", error);
-      alert(
-        error?.response?.data?.message ||
-          "Gagal menolak tutor. Silakan coba lagi."
-      );
-    }
-  }
-};
-
-// Payment verification actions
-const viewPaymentDetail = (paymentId) => {
-  router.push(`/admin/data-siswa?id=${paymentId}`);
-};
-
-const verifyPayment = async (paymentId) => {
-  if (confirm("Apakah Anda yakin ingin memverifikasi pembayaran ini?")) {
-    try {
-      await verifyUserPayment(paymentId);
-      alert("Pembayaran berhasil diverifikasi!");
-      // Reload data
-      await loadPendingPayments();
-    } catch (error) {
-      console.error("Error verifying payment:", error);
-      alert(
-        error?.response?.data?.message ||
-          "Gagal memverifikasi pembayaran. Silakan coba lagi."
-      );
-    }
-  }
-};
-
-const rejectPayment = async (paymentId) => {
-  if (confirm("Apakah Anda yakin ingin menolak pembayaran ini?")) {
-    try {
-      await rejectUserPayment(paymentId);
-      alert("Pembayaran berhasil ditolak!");
-      // Reload data
-      await loadPendingPayments();
-    } catch (error) {
-      console.error("Error rejecting payment:", error);
-      alert(
-        error?.response?.data?.message ||
-          "Gagal menolak pembayaran. Silakan coba lagi."
-      );
-    }
-  }
-};
-
-const handleLogout = () => {
-  if (confirm("Apakah Anda yakin ingin keluar?")) {
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("auth_user");
-    router.push("/auth/login");
-  }
-};
 </script>
 
 <style scoped>
