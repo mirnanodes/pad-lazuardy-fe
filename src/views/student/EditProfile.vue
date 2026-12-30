@@ -162,11 +162,11 @@
                 <div class="grid grid-cols-2 gap-5 mt-4">
                   <div>
                     <label class="form-label">Latitude</label>
-                    <input v-model.number="form.latitude" type="number" step="0.000001" class="form-input" placeholder="-6.200000" />
+                    <input v-model.number="form.latitude" type="number" step="any" class="form-input" placeholder="-6.200000" />
                   </div>
                   <div>
                     <label class="form-label">Longitude</label>
-                    <input v-model.number="form.longitude" type="number" step="0.000001" class="form-input" placeholder="106.816666" />
+                    <input v-model.number="form.longitude" type="number" step="any" class="form-input" placeholder="106.816666" />
                   </div>
                 </div>
               </div>
