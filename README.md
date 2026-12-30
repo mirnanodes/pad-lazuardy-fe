@@ -12,7 +12,13 @@ Frontend aplikasi bimbingan belajar yang mempertemukan siswa dengan tutor. Proye
 | Tutor | Registrasi dan verifikasi, dashboard, ajuan belajar, daftar siswa, presensi |
 | Admin | Dashboard, data siswa, data tutor, verifikasi tutor |
 
-Tersedia juga login Google dan reset password dengan OTP.
+Tersedia juga reset password dengan OTP.
+
+## Keterbatasan
+
+Beberapa halaman sudah siap di frontend, tetapi backend-nya belum lengkap: booking jadwal,
+presensi, detail siswa untuk tutor, dan login Google. Di halaman itu aplikasi menampilkan
+pesan bahwa fitur belum tersedia. Data tutor di beranda masih contoh.
 
 ## Kontribusi saya
 
